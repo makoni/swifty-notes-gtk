@@ -109,8 +109,9 @@ let package = Package(
             bundledPath: "flatpak-deps/swift-adwaita",
             overridePath: localSwiftAdwaitaPath,
             remoteURL: "https://github.com/makoni/swift-adwaita.git",
-            // Pinned to the 2.1.0 tag. What this app needs from the library
-            // arrived in 1.6.0 and is still the floor:
+            // Pinned to main after the 2.1.0 tag (see #12 below). What this
+            // app needs from the library arrived in 1.6.0 and is still the
+            // floor:
             //   * Window.isActive — routes app-level accelerators to the
             //     focused external document window.
             //   * The localization API — gettext setup, runtime language
@@ -145,11 +146,16 @@ let package = Package(
             // (MainWindowOutlineTests guards it). It also detaches a popover
             // from a destroyed parent (the sidebar's context menus) and reads
             // properties with their own type in getProperty(_:).
+            // swift-adwaita#12 on top fixes two memory errors in its wrappers.
+            // With GTK rendering through GL they corrupted the heap, and the
+            // full test suite aborted near its end: the toggle wrapper's qdata
+            // key was a freed string, and a wrapper could be released on a
+            // GL thread as it exited.
             // Still pinned by revision rather than by version: the Flatpak
             // manifest needs a commit for its git source either way, and a
             // bump should follow validating a newer upstream rather than
             // SemVer auto-resolution.
-            revision: "1a1a48627546466ab6fd1fca297bbe924e6bbcbe"
+            revision: "f9c6decd129e76c4216bd735a724adbc663e736a"
         ),
         sourceDependency(
             bundledPath: "flatpak-deps/swift-markdown",
