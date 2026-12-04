@@ -46,7 +46,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # The image's Flatpak installation lives in a lower overlayfs layer,
       # where renaming a directory fails with EXDEV. flatpak-builder updates

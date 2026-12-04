@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Resolve version
         id: resolve
@@ -47,7 +47,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Check the Swift toolchain
         run: sh scripts/check-swift-version.sh
@@ -121,7 +121,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Check the Swift toolchain
         run: sh scripts/check-swift-version.sh
@@ -197,7 +197,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Download /usr install root
         uses: actions/download-artifact@v8
@@ -268,7 +268,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Install RPM build toolchain
         run: |
@@ -332,7 +332,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # The image's Flatpak installation lives in a lower overlayfs layer,
       # where renaming a directory fails with EXDEV. flatpak-builder updates
@@ -417,7 +417,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Download /usr install root
         uses: actions/download-artifact@v8
