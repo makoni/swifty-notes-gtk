@@ -646,8 +646,9 @@ struct NoteModelAndRendererTests {
 
     @Test("A fenced HTML code block keeps its tags verbatim")
     func fencedHTMLCodeBlockKeepsItsTagsVerbatim() {
-        // swift-markdown's HTMLFormatter writes code unescaped, so the tags in
-        // the code used to be parsed again as preview markup and dropped.
+        // Before swift-markdown escaped code in HTMLFormatter (swift-markdown
+        // #274), the tags in the code were parsed again as preview markup and
+        // dropped. Escaping on our side as well would show `&lt;p&gt;`.
         let code = """
         <p>
         \t<a href="/en/blog">comparing</a>, <strong>bold</strong> and <code>--flag</code>

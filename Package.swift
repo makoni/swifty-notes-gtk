@@ -144,7 +144,10 @@ let package = Package(
         sourceDependency(
             bundledPath: "flatpak-deps/swift-markdown",
             remoteURL: "https://github.com/swiftlang/swift-markdown.git",
-            revision: "55d66d9a9e8d4fd3f48d111b0d437e82fe451903"
+            // Needs swift-markdown #274 (HTMLFormatter escapes text and code):
+            // HTMLSubsetParser decodes entities and relies on it. Without it,
+            // tags inside a code block render as preview markup.
+            revision: "ea1d88be47afe8a731b3971d7b3fb7a3a6db1a5a"
         ),
         sourceDependency(
             bundledPath: "flatpak-deps/swift-cmark",
