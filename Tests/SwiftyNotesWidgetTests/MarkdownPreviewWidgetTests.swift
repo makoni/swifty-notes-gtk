@@ -2,7 +2,56 @@
 import Adwaita
 import Foundation
 @testable import SwiftyNotes
+import Synchronization
 import Testing
+
+// MARK: - GTK warning capture
+
+/// GTK warnings logged while ``capturingGtkWarnings(_:)`` runs. GLib may
+/// log from any thread, hence the mutex; the writer is installed once per
+/// process (GLib allows no more) and only records while a capture is open.
+private let gtkWarningCapture = Mutex<(active: Bool, installed: Bool, messages: [String])>((false, false, []))
+
+private let gtkWarningCapturingWriter: GLogWriterFunc = { level, fields, nFields, _ in
+    // G_LOG_LEVEL_CRITICAL (1 << 3) and G_LOG_LEVEL_WARNING (1 << 4). By
+    // value: GLib 2.88 marks GLogLevelFlags a flag enum, which changes how
+    // Swift imports the constants.
+    let isWarning = UInt32(truncatingIfNeeded: level.rawValue) & (1 << 3 | 1 << 4) != 0
+    if isWarning, let fields, gtkWarningCapture.withLock({ $0.active }) {
+        var domain = ""
+        var message = ""
+        for index in 0 ..< Int(nFields) {
+            let field = fields[index]
+            guard let key = field.key, let value = field.value else { continue }
+            switch String(cString: key) {
+            case "GLIB_DOMAIN": domain = String(cString: value.assumingMemoryBound(to: CChar.self))
+            case "MESSAGE": message = String(cString: value.assumingMemoryBound(to: CChar.self))
+            default: break
+            }
+        }
+        if domain == "Gtk" {
+            gtkWarningCapture.withLock { $0.messages.append(message) }
+        }
+    }
+    return g_log_writer_default(level, fields, nFields, nil)
+}
+
+/// Runs `body` and returns the GTK warnings and criticals it logged.
+@MainActor
+private func capturingGtkWarnings(_ body: () throws -> Void) rethrows -> [String] {
+    let install = gtkWarningCapture.withLock { capture in
+        defer { capture.installed = true }
+        capture.active = true
+        capture.messages = []
+        return !capture.installed
+    }
+    if install {
+        g_log_set_writer_func(gtkWarningCapturingWriter, nil, nil)
+    }
+    defer { gtkWarningCapture.withLock { $0.active = false } }
+    try body()
+    return gtkWarningCapture.withLock { $0.messages }
+}
 
 /// Widget-backed MarkdownPreview tests live in their own test target so SwiftPM
 /// runs them in a dedicated process. When they share a process with
@@ -341,8 +390,19 @@ struct MarkdownPreviewWidgetTests {
             return
         }
 
-        let measurement = badgeRow.measure(orientation: .horizontal, forSize: 18)
+        // Constrained to the row's own minimum height: the tightest height
+        // the preview can hand it, which must not make GTK complain. (The
+        // test once passed 18, the badge height then; badges are taller now,
+        // and asking for less than the minimum warns by design.)
+        let minimumHeight = badgeRow.measure(orientation: .vertical, forSize: -1).minimum
+        var measurement = (minimum: 0, natural: 0)
+        let warnings = capturingGtkWarnings {
+            let measured = badgeRow.measure(orientation: .horizontal, forSize: minimumHeight)
+            measurement = (measured.minimum, measured.natural)
+        }
 
+        #expect(minimumHeight > 0)
+        #expect(warnings.isEmpty, "GTK warned: \(warnings)")
         #expect(measurement.minimum > 0)
         #expect(measurement.natural >= measurement.minimum)
     }
