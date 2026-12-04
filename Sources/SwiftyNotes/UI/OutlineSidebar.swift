@@ -1,4 +1,5 @@
 import Adwaita
+import CAdwaita
 import Foundation
 
 /// The right-hand Outline panel — a Table-of-Contents view of the
@@ -225,6 +226,11 @@ struct OutlineSidebar {
     }
 
     private func rerender() {
+        // Every row is rebuilt below: hand the focus from the old row to
+        // the new row of the same heading instead of leaving GTK to move
+        // it (see releaseWindowFocus).
+        let focusedID = renderState.rows.firstIndex(where: \.containsWindowFocus)
+            .flatMap { renderState.visible.indices.contains($0) ? renderState.visible[$0].id : nil }
         let visible = OutlineFilter.visible(
             headings: renderState.allHeadings,
             query: renderState.query,
@@ -257,6 +263,7 @@ struct OutlineSidebar {
         // CPU at this point.
         let anyH2HasChildren = visible.contains { $0.level == 2 && hasChildren(of: $0) }
 
+        list.releaseWindowFocus()
         list.removeAll()
         renderState.rows.removeAll()
         renderState.rowLabels.removeAll()
@@ -265,6 +272,9 @@ struct OutlineSidebar {
             list.append(row)
             renderState.rows.append(row)
             renderState.rowLabels.append(label)
+        }
+        if let focusedID, let index = visible.firstIndex(where: { $0.id == focusedID }) {
+            _ = renderState.rows[index].grabFocus()
         }
 
         // ListBox selection (the blue "currently selected row" tint)
@@ -343,6 +353,9 @@ struct OutlineSidebar {
             leadingContainer.marginEnd = 4
             let chevron = Button(icon: .custom(renderState.collapsed.contains(heading.id) ? "pan-end-symbolic" : "pan-down-symbolic"))
             chevron.addCSSClass(.flat)
+            // A click folds the section; it should not take the focus
+            // from the editor.
+            gtk_widget_set_focus_on_click(chevron.widgetPointer, 0)
             chevron.tooltipText = renderState.collapsed.contains(heading.id) ? "Expand section".localized : "Collapse section".localized
             MacOSClickWorkaround.onClick(chevron, label: "OutlineChevron") { [weak rs = renderState, id = heading.id] in
                 guard let rs else { return }

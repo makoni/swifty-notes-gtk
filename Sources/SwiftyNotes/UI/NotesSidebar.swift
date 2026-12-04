@@ -197,6 +197,13 @@ struct NotesSidebar {
         renderState.renderCount += 1
 #endif
         setSortMode(sortMode)
+        // Every row is rebuilt: hand the focus from the old row to the new
+        // row of the same item instead of leaving GTK to move it (see
+        // releaseWindowFocus).
+        let focusedItem = renderState.items.indices
+            .first { list.rowAt($0)?.containsWindowFocus == true }
+            .map { Self.identity(of: renderState.items[$0]) }
+        list.releaseWindowFocus()
         list.removeAll()
         renderState.items = items
 
@@ -206,6 +213,9 @@ struct NotesSidebar {
             if case let .note(noteItem) = item, noteItem.note.id == selectedNoteID {
                 list.selectRow(at: index)
             }
+        }
+        if let focusedItem, let index = items.firstIndex(where: { Self.identity(of: $0) == focusedItem }) {
+            _ = list.rowAt(index)?.grabFocus()
         }
 
         let visibleNoteCount = items.reduce(into: 0) { count, item in
@@ -224,6 +234,17 @@ struct NotesSidebar {
                 : String(format: "Notes (%d/%d)".localized, visibleNoteCount, totalCount)
         }
         emptyLabel.visible = items.isEmpty
+    }
+
+    /// What a row stands for across a rebuild, which changes a folder's
+    /// expansion and counts but not the folder.
+    private static func identity(of item: SidebarItem) -> String {
+        switch item {
+        case let .folder(folder): "folder:" + folder.path
+        case let .note(note): "note:" + note.note.id.uuidString
+        case .trashHeader: "trash"
+        case let .trashedNote(note): "trashed:" + note.note.id.uuidString
+        }
     }
 
     func item(at index: Int) -> SidebarItem? {

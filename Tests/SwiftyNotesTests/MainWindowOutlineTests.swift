@@ -69,6 +69,30 @@ struct MainWindowOutlineTests {
         window.visibleDialog
     }
 
+    /// Iterates the main loop until `widget` has drawn `count` frames.
+    @MainActor
+    private static func waitForFrames(_ count: Int, of widget: Widget) {
+        final class FrameCounter {
+            var frames = 0
+        }
+        let counter = FrameCounter()
+        let id = gtk_widget_add_tick_callback(
+            widget.widgetPointer,
+            { _, _, data in
+                guard let data else { return 0 }
+                Unmanaged<FrameCounter>.fromOpaque(data).takeUnretainedValue().frames += 1
+                return 1
+            },
+            Unmanaged.passRetained(counter).toOpaque(),
+            { data in
+                guard let data else { return }
+                Unmanaged<FrameCounter>.fromOpaque(data).release()
+            },
+        )
+        waitUntil(timeout: .seconds(3)) { counter.frames >= count }
+        gtk_widget_remove_tick_callback(widget.widgetPointer, id)
+    }
+
     @MainActor
     private static func waitUntil(
         timeout: Duration = .milliseconds(300),
@@ -490,10 +514,17 @@ struct MainWindowOutlineTests {
             Self.visibleDialog(of: window.window)?.debugHasBackdropClickDismissHook == true
         }
 
-        #expect(Self.visibleDialog(of: window.window)?.debugHasBackdropClickDismissHook == true)
+        let dialog = try #require(Self.visibleDialog(of: window.window))
+        #expect(dialog.debugHasBackdropClickDismissHook)
 
-        Self.visibleDialog(of: window.window)?.debugEmitBackdropClickDismiss()
-        Self.waitUntil {
+        // The hook goes in when the dialog maps; its sheet opens a frame or
+        // two later, and closing before that does nothing. A click comes
+        // once the palette is on screen.
+        Self.waitForFrames(3, of: dialog)
+        dialog.debugEmitBackdropClickDismiss()
+        // `closed` fires once the close animation has run; 300 ms is about
+        // its length, so a loaded or debugged runner missed it.
+        Self.waitUntil(timeout: .seconds(3)) {
             window.activeCommandPalette == nil
         }
 

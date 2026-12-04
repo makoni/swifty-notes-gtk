@@ -34,13 +34,6 @@ final class CommandPaletteWindow {
     private var rowWidgets: [ListBoxRow] = []
     private var highlightIndex: Int = 0
 
-    #if DEBUG
-        /// Incremented every time `close()` is called via the `stop-search`
-        /// (Escape) path. Tests use this instead of `onClosed`, which only fires
-        /// for a dialog that was presented.
-        var debugCloseCallCount = 0
-    #endif
-
     init(
         transientFor: ApplicationWindow,
         headings: [Heading],
@@ -176,9 +169,6 @@ final class CommandPaletteWindow {
         // has focus. Connect here so pressing Escape always closes the palette,
         // regardless of which widget currently holds keyboard focus.
         searchEntry.onStopSearch { [weak self] in
-            #if DEBUG
-                self?.debugCloseCallCount += 1
-            #endif
             _ = self?.dialog.close()
         }
 

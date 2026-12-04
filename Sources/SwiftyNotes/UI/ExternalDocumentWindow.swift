@@ -756,6 +756,7 @@ private extension ExternalDocumentWindow {
     func showEditorContent() {
         guard contentHost.children().first?.opaquePointer != editorPreviewPane.opaquePointer else { return }
         if let currentChild = contentHost.children().first {
+            currentChild.releaseWindowFocus()
             contentHost.remove(currentChild)
         }
         contentHost.append(editorPreviewPane)
@@ -763,12 +764,22 @@ private extension ExternalDocumentWindow {
 
     func showPreviewOnlyContent() {
         stopPreviewAnimation()
-        detachPreviewPane()
-        guard contentHost.children().first?.opaquePointer != previewPaneContent.opaquePointer else { return }
-        if let currentChild = contentHost.children().first {
-            contentHost.remove(currentChild)
+        let isShown = contentHost.children().first?.opaquePointer == previewPaneContent.opaquePointer
+        // The editor side leaves the window; focus in the preview side
+        // moves with it.
+        if !previewPaneContent.containsWindowFocus {
+            editorPreviewPane.releaseWindowFocus()
         }
-        contentHost.append(previewPaneContent)
+        previewPaneContent.keepingWindowFocus {
+            detachPreviewPane()
+            if !isShown {
+                if let currentChild = contentHost.children().first {
+                    contentHost.remove(currentChild)
+                }
+                contentHost.append(previewPaneContent)
+            }
+        }
+        guard !isShown else { return }
         refreshPreview()
     }
 
@@ -1145,6 +1156,10 @@ private extension ExternalDocumentWindow {
         /// rebind — never the raw stored property.
         func debugSetViewMode(_ mode: EditorViewMode) {
             setViewMode(mode, animated: false)
+        }
+
+        func debugFocusEditor() {
+            editor.focus()
         }
 
         var debugEditorText: String {
