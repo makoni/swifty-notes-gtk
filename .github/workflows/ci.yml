@@ -160,9 +160,9 @@ jobs:
           - name: macOS 27, Xcode 27
             runner: xcode-27
             xcode: ""
-            # Its Homebrew bottles target macOS 27; build for 27 so the
-            # linker does not warn about each one (Package.swift reads it).
-            deployment_target: "27.0"
+            # Its Homebrew bottles target the image's own macOS (27.2, say):
+            # build for that, so the linker does not warn about each one.
+            deployment_target: host
     # Verifies the package compiles against the Homebrew GTK4 / libadwaita /
     # libspelling stack on Apple Silicon. Tests are NOT run in CI: GitHub-
     # hosted macOS runners are headless (no WindowServer session), and the
@@ -179,6 +179,12 @@ jobs:
       - name: Select Xcode
         if: matrix.xcode != ''
         run: sudo xcode-select -s "${{ matrix.xcode }}"
+
+      # Package.swift reads SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET; unset, it
+      # builds for 26.0, what releases ship.
+      - name: Match the deployment target to the runner
+        if: matrix.deployment_target == 'host'
+        run: echo "SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET=$(sw_vers -productVersion | cut -d. -f1-2)" >> "$GITHUB_ENV"
 
       - name: Install GTK + libspelling stack via Homebrew
         run: brew install libadwaita gettext gtksourceview5 libspelling pkgconf
@@ -200,15 +206,11 @@ jobs:
           bash scripts/build-ratex-bridge.sh
 
       - name: Build
-        env:
-          SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
         run: swift build
 
       - name: Build test bundle
         # Compile-only — exercises the XCTest mirror sources and catches
         # Swift type errors without trying to execute the suite headlessly.
-        env:
-          SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
         run: swift build --build-tests
 
       - name: Build Xcode .app target
@@ -229,7 +231,7 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM= \
-            ${{ matrix.deployment_target && format('MACOSX_DEPLOYMENT_TARGET={0}', matrix.deployment_target) || '' }} \
+            ${SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET:+MACOSX_DEPLOYMENT_TARGET=$SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET} \
             build
 
       - name: Build Xcode .app target (Release)
