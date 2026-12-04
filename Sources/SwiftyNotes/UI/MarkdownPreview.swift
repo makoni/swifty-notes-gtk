@@ -274,7 +274,8 @@ final class MarkdownPreview {
         background-color: transparent;
     }
 
-    .preview-code-scroll {
+    .preview-code-scroll,
+    .preview-table-scroll {
         background: transparent;
         background-color: transparent;
     }
@@ -1023,15 +1024,17 @@ final class MarkdownPreview {
     }
 
     /// The monospace body Label inside a table card. ``makeTable``
-    /// builds `Box(.card) → [Label]` and tags the body with the
-    /// `preview-table-body` CSS class. Select by that class rather than
-    /// by position, so a future caption/footer Label added to the card
-    /// can't be mistaken for the body.
+    /// builds `Box(.card) → ScrolledWindow → Viewport → Label` and tags
+    /// the body with the `preview-table-body` CSS class. Select by that
+    /// class rather than by position, so a future caption/footer Label
+    /// added to the card can't be mistaken for the body.
     private static func locateTableLabelPointer(in widget: Widget) -> OpaquePointer? {
-        guard let box = widget.tryCast(Box.self) else { return nil }
-        for child in box.children() {
-            if let label = child.tryCast(Label.self), label.hasCSSClass("preview-table-body") {
-                return label.opaquePointer
+        if let label = widget.tryCast(Label.self), label.hasCSSClass("preview-table-body") {
+            return label.opaquePointer
+        }
+        for child in widget.children() {
+            if let found = locateTableLabelPointer(in: child) {
+                return found
             }
         }
         return nil
@@ -2500,10 +2503,7 @@ final class MarkdownPreview {
         // collapse the table body into a single monospaced Pango
         // markup Label inside the existing card wrapper. Character-
         // count padding keeps the columns aligned because <tt> picks a
-        // monospace family. Loss: cells no longer auto-wrap (wide
-        // cells stretch the label and the scrolled-window scrolls
-        // horizontally); markdown tables in practice keep cells
-        // short, so this is an acceptable trade.
+        // monospace family.
         let wrapper = Box(orientation: .vertical, spacing: 0)
         wrapper.addCSSClass("card")
         wrapper.addCSSClass("preview-table-card")
@@ -2518,6 +2518,13 @@ final class MarkdownPreview {
         // monospace font, which only lines up if the run is laid out
         // left-to-right — a mirrored table would shift every column.
         label.forceLeftToRight()
+        // Never wrap padded monospaced rows mid-line: wrapping splits
+        // the divider rule and scatters columns across lines. Instead,
+        // host the label in a horizontal ScrolledWindow (matching
+        // makeCodeBlock) so narrow tables sit flush without a scrollbar
+        // while wide tables scroll horizontally and keep the card's
+        // minimum width small enough for narrow preview panes.
+        label.wrap = false
         label.addCSSClass("preview-table-body")
         label.marginStart = 14
         label.marginEnd = 14
@@ -2526,13 +2533,15 @@ final class MarkdownPreview {
         label.hexpand = true
         label.halign = .fill
         label.xalign = 0
-        // Inherit makeMarkupLabel's wrap=true default. Character-count
-        // padding gives clean column alignment when there's enough
-        // horizontal room (the common case); at very narrow widths
-        // Pango falls back to word-wrap and columns soften — still
-        // readable, just no longer pixel-aligned. The narrow-shrink
-        // test relies on this.
-        wrapper.append(label)
+
+        let scroll = ScrolledWindow(child: label)
+        scroll.setPolicy(horizontal: .automatic, vertical: .never)
+        scroll.propagateNaturalHeight = true
+        scroll.propagateNaturalWidth = false
+        scroll.hexpand = true
+        scroll.halign = .fill
+        scroll.addCSSClass("preview-table-scroll")
+        wrapper.append(scroll)
         return wrapper
     }
 
