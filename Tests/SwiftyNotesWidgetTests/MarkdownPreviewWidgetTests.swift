@@ -385,6 +385,64 @@ struct MarkdownPreviewWidgetTests {
         #expect(measurement.minimum <= 320)
     }
 
+    @Test("Preview wide table scrolls horizontally without wrapping rows mid-line") @MainActor
+    func previewWideTableScrollsHorizontallyWithoutWrappingRows() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-wide-horizontal-scroll")
+        try app.register()
+
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 480, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("Item"), .plain("Details"), .plain("Reference")],
+                rows: [
+                    [
+                        .plain("Alpha"),
+                        .plain("Short summary"),
+                        .plain("Section 1"),
+                    ],
+                    [
+                        .plain("Beta"),
+                        .plain("A deliberately long table cell containing many words so the formatted monospace table line is much wider than the preview viewport and would wrap mid-row if the table label wrapped"),
+                        .plain("Appendix A, Table 4 (extended specification)"),
+                    ],
+                ],
+                alignments: [.leading, .leading, .leading],
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        guard let block = preview.container.children().first else {
+            Issue.record("Expected table block widget")
+            return
+        }
+        #expect(block.measure(orientation: .horizontal).minimum <= 320)
+
+        guard let tableLabel = firstLabel(withCSSClass: "preview-table-body", in: preview.container) else {
+            Issue.record("Expected table body label")
+            return
+        }
+        #expect(tableLabel.wrap == false)
+
+        // Header + divider + 2 body rows = 4 lines; none should wrap mid-row.
+        let expectedLineCount = 4
+        let layout = gtk_label_get_layout(tableLabel.opaquePointer)
+        let actualLineCount = Int(pango_layout_get_line_count(layout))
+        #expect(
+            actualLineCount == expectedLineCount,
+            "expected \(expectedLineCount) unwrapped table lines, Pango laid out \(actualLineCount)",
+        )
+    }
+
     @Test("Preview list item horizontal minimum fits inside narrow preview") @MainActor
     func previewListItemHorizontalMinimumFitsInsideNarrowPreview() throws {
         let app = Application(id: "me.spaceinbox.swiftynotes.tests.list-item-horizontal-shrink")
@@ -509,12 +567,27 @@ struct MarkdownPreviewWidgetTests {
         ])
 
         #expect(preview.debugTopLevelWidgetCount == 1)
-        // Container + card-wrapper Box + single Label = 3 widgets total.
-        #expect(preview.debugWidgetTreeCount == 3)
+        // All cells collapse into one Label inside the card's horizontal
+        // ScrolledWindow, so the widget count stays O(1) regardless of
+        // row/column count.
+        let smallTableWidgetCount = preview.debugWidgetTreeCount
         let texts = labelTexts(in: preview.container)
+        #expect(texts.count == 1)
         #expect(texts.contains { $0.contains("Area") })
         #expect(texts.contains { $0.contains("Toolbar") })
         #expect(texts.contains { $0.contains("Automation") })
+
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("Col 1"), .plain("Col 2"), .plain("Col 3"), .plain("Col 4")],
+                rows: (1 ... 10).map { row in
+                    [.plain("R\(row)C1"), .plain("R\(row)C2"), .plain("R\(row)C3"), .plain("R\(row)C4")]
+                },
+                alignments: [.leading, .leading, .leading, .leading],
+            ),
+        ])
+        #expect(preview.debugWidgetTreeCount == smallTableWidgetCount)
+        #expect(labelTexts(in: preview.container).count == 1)
     }
 
     @Test("Preview coalesces long paragraph runs into a single label subtree") @MainActor
