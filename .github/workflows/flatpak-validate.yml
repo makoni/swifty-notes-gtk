@@ -46,7 +46,19 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
+
+      # The image's Flatpak installation lives in a lower overlayfs layer,
+      # where renaming a directory fails with EXDEV. flatpak-builder updates
+      # the preinstalled runtimes first, and whenever Flathub has a newer
+      # commit than the image that update moves the old deployment and
+      # fails with "Invalid cross-device link". A copy on the runner's disk
+      # (RUNNER_TEMP is bind-mounted) updates normally; FLATPAK_SYSTEM_DIR
+      # points flatpak and flatpak-builder at it for the rest of the job.
+      - name: Move the Flatpak installation off the image layer
+        run: |
+          cp -a /var/lib/flatpak "$RUNNER_TEMP/flatpak-system"
+          echo "FLATPAK_SYSTEM_DIR=$RUNNER_TEMP/flatpak-system" >> "$GITHUB_ENV"
 
       - name: Render Flatpak manifest
         run: |

@@ -92,15 +92,15 @@ cd "$repo_root"
 # The math engine (RaTeX) is Rust and links statically into the app.
 bash scripts/build-ratex-bridge.sh
 
-# SwiftPM 6.4's default build system (Swift Build) does not link the
-# libraries a static Foundation pulls in (CoreFoundation, _FoundationICU,
-# Synchronization, …): the link fails with thousands of undefined symbols.
-# The native build system still does.
-static_build=(swift build -c release --static-swift-stdlib --build-system native)
+# The default build system (Swift Build). Swift 6.4.0 could not link a
+# static Foundation with it, so this used `--build-system native` until
+# 6.4.3, which links it and calls native deprecated. Swift Build names the
+# resource bundle `.bundle` where native named it `.resources`.
+static_build=(swift build -c release --static-swift-stdlib)
 "${static_build[@]}"
 build_dir="$("${static_build[@]}" --show-bin-path)"
 binary_path="${build_dir}/swiftynotes"
-resources_dir="${build_dir}/swifty-notes-gtk_SwiftyNotes.resources"
+resources_dir="${build_dir}/swifty-notes-gtk_SwiftyNotes.bundle"
 
 if [ ! -x "$binary_path" ]; then
     echo "Missing release binary at ${binary_path}" >&2
@@ -148,7 +148,8 @@ rm -f \
     "${applications_dir}/io.github.makoni.SwiftyNotes.desktop"
 
 install -Dm755 "$binary_path" "${libexec_dir}/swiftynotes"
-rm -rf "${libexec_dir}/swifty-notes-gtk_SwiftyNotes.resources"
+# Older installs carry the bundle under the native build system's name.
+rm -rf "${libexec_dir}/swifty-notes-gtk_SwiftyNotes.resources" "${libexec_dir}/swifty-notes-gtk_SwiftyNotes.bundle"
 cp -R "$resources_dir" "$libexec_dir/"
 install -Dm644 "$generated_desktop" "$desktop_file"
 install -Dm644 data/me.spaceinbox.swiftynotes.svg "$icon_file"

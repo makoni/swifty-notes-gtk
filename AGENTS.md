@@ -70,12 +70,18 @@ The MCP server returns "not initialized." Ask the user: *"I notice this project 
 
 ## Packaging
 
-- All five Linux packages start from one `/usr` install root:
+- The Linux packages are laid out by one script:
   `packaging/release/assemble-install-root.sh` builds with
   `--static-swift-stdlib`, renders the metainfo with the version and date, and
   lays out the desktop entry, icon, licence and resource bundle. The deb, rpm
-  and AppImage jobs all consume that same artifact, so a layout change lands in
-  one place.
+  and AppImage jobs all consume the `/usr` install root it builds on Ubuntu
+  24.04, so a layout change lands in one place. The snap runs the same script
+  inside its own `core26` build instead (`snap/snapcraft.yaml`): a root built
+  on 24.04 links `libspelling-1.so.1`, and 26.04 ships `libspelling-1.so.2`.
+  The `Snap` workflow packs it on pull requests that touch its inputs, because
+  the Snap Store's Launchpad build otherwise finds a broken
+  `build-packages` list only after a merge to master. The Flatpak builds in
+  its own SDK.
 - The real ELF is `usr/libexec/swifty-notes/swiftynotes`, with the SwiftPM
   resource bundle beside it; `usr/bin/swiftynotes` is a launcher that execs it
   through `${SWIFTY_NOTES_ROOT_PREFIX}`. Anything that relocates the tree has

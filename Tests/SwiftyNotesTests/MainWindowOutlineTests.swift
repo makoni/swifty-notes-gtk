@@ -195,17 +195,66 @@ struct MainWindowOutlineTests {
         // wire that through to applyEditorFolding which sets the
         // invisible tag on the buffer range.
         window.outlineSidebar.toggleCollapsed("overview")
-        window.outlineSidebar.emptyStateInsertHandler()
-        // The widget-level assertion: the invisible tag is attached
-        // (we can't check the pixels but we can check the tag's
-        // presence on the buffer's tag table after MainWindow has
-        // flushed).
         window.applyEditorFolding()
-        // Smoke: heading line still visible (the heading itself is
-        // never folded). The body's visibility is controlled by the
-        // invisible attribute, which GTK applies on render — we don't
-        // try to assert on rendered text from a headless unit test.
         #expect(window.outlineSidebar.collapsedSections.contains("overview"))
+        // GTK hides the text on render, which a headless test cannot see;
+        // the invisible fold tag on the buffer is what it renders from.
+        // The section body is folded, its heading and the next section
+        // are not.
+        #expect(Self.isFolded(window, at: "Overview body."))
+        #expect(!Self.isFolded(window, at: "## Overview"))
+        #expect(!Self.isFolded(window, at: "## Features"))
+        #expect(!Self.isFolded(window, at: "Features body."))
+    }
+
+    /// Whether the editor's outline-fold tag covers the first character of
+    /// `text` in the buffer. Reads the buffer with its hidden text included,
+    /// so offsets do not depend on what is folded.
+    @MainActor
+    private static func isFolded(_ window: MainWindow, at text: String) -> Bool {
+        let buffer: UnsafeMutablePointer<GtkTextBuffer> = window.editor.buffer.castedPointer()
+        var start = GtkTextIter()
+        var end = GtkTextIter()
+        gtk_text_buffer_get_bounds(buffer, &start, &end)
+        guard let raw = gtk_text_buffer_get_text(buffer, &start, &end, 1) else { return false }
+        defer { g_free(raw) }
+        let source = String(cString: raw)
+        guard let range = source.range(of: text),
+              let tag = gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer), "swifty-notes-outline-fold")
+        else { return false }
+        var iter = GtkTextIter()
+        gtk_text_buffer_get_iter_at_offset(buffer, &iter, Int32(source.distance(from: source.startIndex, to: range.lowerBound)))
+        return gtk_text_iter_has_tag(&iter, tag) != 0
+    }
+
+    @Test("A section folded in the outline is still saved to the note") @MainActor
+    func aSectionFoldedInTheOutlineIsStillSavedToTheNote() throws {
+        let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.outline.foldsave")
+        window.debugLoadInitialNotes()
+        let markdown = """
+        # Doc
+
+        ## Overview
+
+        Overview body.
+
+        ## Features
+
+        Features body.
+        """
+        window.debugSetEditorText(markdown)
+        _ = window.debugPreviewText
+        window.outlineSidebar.toggleCollapsed("overview")
+        window.applyEditorFolding()
+
+        window.saveCurrentEditedNote(announceSuccess: false)
+
+        // Folding hides text in the editor only: the note on disk, and the
+        // text every other feature reads, still holds the folded section.
+        let selectedID = try #require(window.state.selectedNoteID)
+        let saved = try #require(try window.repository.loadNotes().first { $0.id == selectedID })
+        #expect(saved.content == markdown)
+        #expect(window.editor.buffer.text == markdown)
     }
 
     @Test("Drag-to-reorder rewrites the editor buffer in section-block order") @MainActor

@@ -22,3 +22,12 @@ if [ "$actual_minor" != "$wanted_minor" ]; then
     echo "error: Swift $actual is active, but .swift-version pins $wanted ($wanted_minor.x)" >&2
     exit 1
 fi
+# Within the minor, the pinned patch is a floor: the packages' static link
+# with the default build system needs 6.4.3, and 6.4.0-6.4.2 fail it with
+# thousands of undefined symbols instead of a readable error.
+wanted_patch=$(printf '%s\n' "$wanted" | cut -d. -f3)
+actual_patch=$(printf '%s\n' "$actual" | cut -d. -f3)
+if [ "${actual_patch:-0}" -lt "${wanted_patch:-0}" ]; then
+    echo "error: Swift $actual is active, but .swift-version needs at least $wanted" >&2
+    exit 1
+fi

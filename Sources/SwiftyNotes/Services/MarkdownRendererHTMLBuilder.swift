@@ -56,7 +56,7 @@ final class HTMLPreviewDocumentBuilder {
         mathSpans = extraction.spans
         listItemMetadata = collectListItemMetadata(from: source)
         listItemMetadataCursor = 0
-        let html = PreviewHTMLFormatting.html(for: source)
+        let html = HTMLFormatter.format(source)
         let nodes = HTMLSubsetParser().parse(html)
         let rendered = assigningTaskIndices(
             in: restoringMathSpans(
@@ -759,7 +759,7 @@ final class HTMLPreviewDocumentBuilder {
     }
 
     func normalizedTaskListText(from markdown: String) -> String {
-        let html = PreviewHTMLFormatting.html(for: markdown)
+        let html = HTMLFormatter.format(markdown)
         let nodes = HTMLSubsetParser().parse(html)
         return blockText(from: blocks(from: nodes, listDepth: 0))
             .plainText
