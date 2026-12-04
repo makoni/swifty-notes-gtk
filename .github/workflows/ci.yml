@@ -160,9 +160,10 @@ jobs:
           - name: macOS 27, Xcode 27
             runner: xcode-27
             xcode: ""
-            # Its Homebrew bottles target the image's own macOS (27.2, say):
-            # build for that, so the linker does not warn about each one.
-            deployment_target: host
+            # Its Homebrew bottles target macOS 27.x, some a newer point
+            # release than the image itself: build for the newest of them,
+            # so the linker does not warn about any.
+            deployment_target: bottles
     # Verifies the package compiles against the Homebrew GTK4 / libadwaita /
     # libspelling stack on Apple Silicon. Tests are NOT run in CI: GitHub-
     # hosted macOS runners are headless (no WindowServer session), and the
@@ -180,14 +181,21 @@ jobs:
         if: matrix.xcode != ''
         run: sudo xcode-select -s "${{ matrix.xcode }}"
 
-      # Package.swift reads SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET; unset, it
-      # builds for 26.0, what releases ship.
-      - name: Match the deployment target to the runner
-        if: matrix.deployment_target == 'host'
-        run: echo "SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET=$(sw_vers -productVersion | cut -d. -f1-2)" >> "$GITHUB_ENV"
-
       - name: Install GTK + libspelling stack via Homebrew
         run: brew install libadwaita gettext gtksourceview5 libspelling pkgconf
+
+      # Package.swift reads SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET; unset, it
+      # builds for 26.0, what releases ship. Here: the highest minimum OS
+      # among the Homebrew dylibs the app links.
+      - name: Match the deployment target to the Homebrew bottles
+        if: matrix.deployment_target == 'bottles'
+        run: |
+          prefix="$(brew --prefix)"
+          target="$(for dylib in "$prefix"/lib/*.dylib; do
+                      vtool -show-build "$dylib" 2>/dev/null | awk '$1 == "minos" { print $2 }'
+                    done | sort -V | tail -n 1)"
+          echo "Homebrew dylibs need at least macOS ${target}"
+          echo "SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET=${target}" >> "$GITHUB_ENV"
 
       - name: Compile locale files
         run: bash scripts/build-locales.sh
