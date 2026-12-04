@@ -1472,6 +1472,9 @@ final class MarkdownPreview {
             }
         }
         factory.onUnbind { listItem in
+            // Unbound for good — its row left the model — so a focused
+            // row must not stay the window's focus (see releaseWindowFocus).
+            listItem.child?.releaseWindowFocus()
             listItem.child = nil
         }
 
@@ -1486,6 +1489,7 @@ final class MarkdownPreview {
         virtualizedSelection = selection
         virtualizedFactory = factory
         virtualizedListView = listView
+        rootScroll.child?.releaseWindowFocus()
         rootScroll.child = listView
     }
 
@@ -1550,6 +1554,7 @@ final class MarkdownPreview {
             // The search overlay must not reach the labels about to be
             // freed (a later re-apply — zoom, a font change — would).
             forgetHighlightedLabels(under: child)
+            child.releaseWindowFocus()
             child.visible = false
             container.remove(child)
         }
@@ -1796,6 +1801,9 @@ final class MarkdownPreview {
     }
 
     private func clear() {
+        // Every row goes: one the user clicked into must not stay the
+        // window's focus (see releaseWindowFocus).
+        rootScroll.child?.releaseWindowFocus()
         for player in animatedImagePlayers {
             player.stop()
         }

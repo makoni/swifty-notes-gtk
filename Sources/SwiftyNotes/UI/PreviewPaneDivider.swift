@@ -123,6 +123,7 @@ final class PreviewPaneDivider {
     func detach() {
         guard isPreviewAttached else { return }
         stopAnimation()
+        previewContent.releaseWindowFocus()
         pane.endChild = nil
         isPreviewAttached = false
     }
