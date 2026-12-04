@@ -161,13 +161,17 @@ parts:
       curl -fsSL "${swift_bin_url}" -o swift.tar.gz
       curl -fsSL "${swift_bin_url}.sig" -o swift.tar.gz.sig
       gpg --batch --quiet --keyserver keyserver.ubuntu.com --recv-keys "${swift_signing_key}"
-      gpg --batch --verify swift.tar.gz.sig swift.tar.gz
+      # gpgv checks the signature against exactly that key. `gpg --verify`
+      # does too, but warns that the key is not certified by a trusted
+      # signature, which an ephemeral keyring can never be.
+      gpg --batch --export "${swift_signing_key}" > swift-signing-key.gpg
+      gpgv --keyring ./swift-signing-key.gpg swift.tar.gz.sig swift.tar.gz
 
       rm -rf "${swift_toolchain_dir}"
       mkdir -p "${swift_toolchain_dir}"
       tar -xzf swift.tar.gz --directory "${swift_toolchain_dir}" --strip-components=1
 
-      rm -rf "${GNUPGHOME}" swift.tar.gz swift.tar.gz.sig
+      rm -rf "${GNUPGHOME}" swift.tar.gz swift.tar.gz.sig swift-signing-key.gpg
       unset GNUPGHOME
 
       export PATH="${swift_toolchain_dir}/usr/bin:${PATH}"
