@@ -122,13 +122,21 @@ jobs:
           # limit's tests run instead of skipping themselves.
           RATEX_UNICODE_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf
           SWIFTY_NOTES_EXPECT_EMOJI_IMAGES: "1"
+          # Xvfb has no GPU: GTK's GL renderer fails to make its context
+          # current and Mesa warns about DRI3, a page of noise per run. No
+          # test reads pixels, so render with Cairo and keep GDK off GL.
+          GSK_RENDERER: cairo
         run: |
+          . scripts/ci-disable-gdk-gl.sh
           suites="$(paste -sd '|' scripts/core-test-suites.txt)"
           xvfb-run -a dbus-run-session -- bash -lc \
             "swift test --filter '$suites' --no-parallel"
 
       - name: Run MarkdownPreview widget tests
+        env:
+          GSK_RENDERER: cairo
         run: |
+          . scripts/ci-disable-gdk-gl.sh
           xvfb-run -a dbus-run-session -- bash -lc \
             "swift test --filter 'MarkdownPreviewWidgetTests|MathPreviewWidgetTests' --no-parallel"
 
@@ -145,12 +153,16 @@ jobs:
           - name: macOS 26, Xcode 26.4.1
             runner: macos-26
             xcode: /Applications/Xcode_26.4.1.app
+            deployment_target: ""
           # The Xcode 27 image (macOS 27, Swift 6.4), as a compile check
           # only: release builds stay on macOS 26, because Homebrew bottles on
           # macOS 27 are built for 27 and the app would no longer start on 26.
           - name: macOS 27, Xcode 27
             runner: xcode-27
             xcode: ""
+            # Its Homebrew bottles target macOS 27; build for 27 so the
+            # linker does not warn about each one (Package.swift reads it).
+            deployment_target: "27.0"
     # Verifies the package compiles against the Homebrew GTK4 / libadwaita /
     # libspelling stack on Apple Silicon. Tests are NOT run in CI: GitHub-
     # hosted macOS runners are headless (no WindowServer session), and the
@@ -188,11 +200,15 @@ jobs:
           bash scripts/build-ratex-bridge.sh
 
       - name: Build
+        env:
+          SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
         run: swift build
 
       - name: Build test bundle
         # Compile-only — exercises the XCTest mirror sources and catches
         # Swift type errors without trying to execute the suite headlessly.
+        env:
+          SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET: ${{ matrix.deployment_target }}
         run: swift build --build-tests
 
       - name: Build Xcode .app target
@@ -213,6 +229,7 @@ jobs:
             CODE_SIGN_IDENTITY=- \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM= \
+            ${{ matrix.deployment_target && format('MACOSX_DEPLOYMENT_TARGET={0}', matrix.deployment_target) || '' }} \
             build
 
       - name: Build Xcode .app target (Release)

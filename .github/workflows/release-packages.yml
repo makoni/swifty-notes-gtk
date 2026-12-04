@@ -96,7 +96,10 @@ jobs:
           # limit's tests run instead of skipping themselves.
           RATEX_UNICODE_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf
           SWIFTY_NOTES_EXPECT_EMOJI_IMAGES: "1"
+          # No GPU under Xvfb; see the same step in ci.yml.
+          GSK_RENDERER: cairo
         run: |
+          . scripts/ci-disable-gdk-gl.sh
           swift build
           suites="$(paste -sd '|' scripts/core-test-suites.txt)"
           xvfb-run -a dbus-run-session -- bash -lc \
