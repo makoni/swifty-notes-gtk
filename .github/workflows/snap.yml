@@ -1,0 +1,64 @@
+name: Snap
+
+# Packs the snap from source, the way the Snap Store's Launchpad build does
+# on every push to master. The release workflow packs it too, but only when a
+# release is cut; without this a snapcraft.yaml or packaging change that
+# Launchpad cannot build is found only after it lands.
+
+on:
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "snap/**"
+      - "packaging/release/assemble-install-root.sh"
+      - "scripts/build-ratex-bridge.sh"
+      - "scripts/build-locales.sh"
+      - "scripts/render-metadata.sh"
+      - "Sources/RaTeXBridge/Cargo.lock"
+      - "Package.swift"
+      - ".swift-version"
+      - ".github/workflows/snap.yml"
+  workflow_dispatch:
+    inputs:
+      snapcraft-channel:
+        description: Snapcraft channel to build with (e.g. latest/candidate to try a release before it is stable)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-snap:
+    name: Build snap (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: amd64
+            runner: ubuntu-24.04
+          - platform: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build snap
+        id: build-snap
+        uses: canonical/craft-actions/snapcraft/pack@v1
+        with:
+          path: .
+          channel: ${{ inputs.snapcraft-channel }}
+          verbosity: brief
+
+      - name: Upload snap
+        uses: actions/upload-artifact@v7
+        with:
+          name: swifty-notes-snap-${{ matrix.platform }}
+          path: ${{ steps.build-snap.outputs.snaps }}
+          compression-level: 0
+          retention-days: 7

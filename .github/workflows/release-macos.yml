@@ -45,7 +45,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Resolve version
         id: resolve
@@ -78,7 +78,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # Match what ci.yml + local dev use. Xcode 26.4.1 ships Swift
       # 6.3, the toolchain Package.swift's swift-tools-version pins.

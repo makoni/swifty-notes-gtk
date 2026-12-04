@@ -97,7 +97,7 @@ extension MainWindowActionsTests {
         var settings = main.appSettings
         settings.previewZoomPercent = 150
         settings.previewLineSpacingPercent = 130
-        try main.updateAppSettings(settings)
+        _ = try main.updateAppSettings(settings)
 
         #expect(external.preview.rootScroll.hasCSSClass("preview-zoom-150"))
         #expect(external.preview.rootScroll.hasCSSClass("preview-spacing-130"))

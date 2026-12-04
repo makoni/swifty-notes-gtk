@@ -28,8 +28,8 @@ cp -a usr %{buildroot}/
 /usr/bin/swiftynotes
 %dir /usr/libexec/swifty-notes
 /usr/libexec/swifty-notes/swiftynotes
-%dir /usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.resources
-/usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.resources/*
+%dir /usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.bundle
+/usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.bundle/*
 /usr/share/applications/me.spaceinbox.swiftynotes.desktop
 /usr/share/icons/hicolor/scalable/apps/me.spaceinbox.swiftynotes.svg
 /usr/share/metainfo/me.spaceinbox.swiftynotes.metainfo.xml

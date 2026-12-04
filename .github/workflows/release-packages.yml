@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Resolve version
         id: resolve
@@ -47,7 +47,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Check the Swift toolchain
         run: sh scripts/check-swift-version.sh
@@ -96,7 +96,10 @@ jobs:
           # limit's tests run instead of skipping themselves.
           RATEX_UNICODE_FONT: /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf
           SWIFTY_NOTES_EXPECT_EMOJI_IMAGES: "1"
+          # No GPU under Xvfb; see the same step in ci.yml.
+          GSK_RENDERER: cairo
         run: |
+          . scripts/ci-disable-gdk-gl.sh
           swift build
           suites="$(paste -sd '|' scripts/core-test-suites.txt)"
           xvfb-run -a dbus-run-session -- bash -lc \
@@ -121,7 +124,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Check the Swift toolchain
         run: sh scripts/check-swift-version.sh
@@ -197,7 +200,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Download /usr install root
         uses: actions/download-artifact@v8
@@ -268,7 +271,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Install RPM build toolchain
         run: |
@@ -332,7 +335,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # The image's Flatpak installation lives in a lower overlayfs layer,
       # where renaming a directory fails with EXDEV. flatpak-builder updates
@@ -401,46 +404,27 @@ jobs:
   build-snap:
     name: Build snap package (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
+    # The snap compiles the app itself, as the Snap Store's Launchpad build
+    # does: the shared install root is built on Ubuntu 24.04 and links
+    # libspelling-1.so.1, while core26 ships libspelling-1.so.2.
     needs:
       - resolve-version
-      - prepare-install-roots
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: amd64
-            install_root_arch: x86_64
             runner: ubuntu-24.04
           - platform: arm64
-            install_root_arch: aarch64
             runner: ubuntu-24.04-arm
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Download /usr install root
-        uses: actions/download-artifact@v8
-        with:
-          name: swifty-notes-gtk-${{ needs.resolve-version.outputs.version }}-linux-${{ matrix.install_root_arch }}-install-root.tar.gz
-          path: packaging/out/install-root-archive
-
-      - name: Extract /usr install root
-        run: |
-          rm -rf packaging/out/install-root-usr
-          mkdir -p packaging/out/install-root-usr
-          tar -C packaging/out/install-root-usr -xzf \
-            "packaging/out/install-root-archive/swifty-notes-gtk-${{ needs.resolve-version.outputs.version }}-linux-${{ matrix.install_root_arch }}-install-root.tar.gz"
+        uses: actions/checkout@v7
 
       - name: Stamp Snap version
         run: |
           sed -i 's/^version: .*/version: "${{ needs.resolve-version.outputs.version }}"/' snap/snapcraft.yaml
-
-      - name: Restore Snap executable bits
-        run: |
-          chmod 755 \
-            packaging/out/install-root-usr/usr/bin/swiftynotes \
-            packaging/out/install-root-usr/usr/libexec/swifty-notes/swiftynotes
 
       # Canonical's craft-actions, not snapcore/action-build, which still
       # runs on Node 20. It takes no --build-for: each platform in

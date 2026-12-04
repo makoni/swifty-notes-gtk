@@ -44,7 +44,7 @@ struct HTMLSubsetParser {
             }
 
             let nextTag = html[index...].firstIndex(of: "<") ?? html.endIndex
-            // `PreviewHTMLFormatting` escapes the text it formats; the
+            // `HTMLFormatter` escapes text, inline code and code blocks; the
             // builder reads text nodes as plain text.
             let text = decodingHTMLEntities(String(html[index ..< nextTag]))
             if !text.isEmpty {
@@ -177,4 +177,62 @@ final class HTMLNode {
             kind = .element(name: name, attributes: attributes, children: newValue)
         }
     }
+}
+
+/// Decodes the entities swift-markdown's `HTMLFormatter` writes for text,
+/// inline code and code blocks (`&amp;`, `&lt;`, `&gt;`), plus `&quot;`,
+/// `&apos;` and numeric references, which raw HTML in a note uses as well. Anything
+/// else — another named entity, a malformed or out-of-range reference — stays
+/// as written.
+func decodingHTMLEntities(_ text: String) -> String {
+    let scalars = Array(text.unicodeScalars)
+    guard scalars.contains("&") else { return text }
+
+    var result = String.UnicodeScalarView()
+    var index = 0
+    while index < scalars.count {
+        guard scalars[index] == "&",
+              let (decoded, length) = entity(in: scalars, at: index)
+        else {
+            result.append(scalars[index])
+            index += 1
+            continue
+        }
+        result.append(decoded)
+        index += length
+    }
+    return String(result)
+}
+
+/// The scalar an entity starting at `start` stands for, and the entity's length
+/// (`&` through `;`).
+private func entity(in scalars: [Unicode.Scalar], at start: Int) -> (Unicode.Scalar, Int)? {
+    // `&#x10FFFF;` is the longest reference decoded here.
+    let limit = min(scalars.count, start + 10)
+    guard let end = (start + 1 ..< limit).first(where: { scalars[$0] == ";" }) else { return nil }
+    let name = String(String.UnicodeScalarView(scalars[start + 1 ..< end]))
+    let length = end - start + 1
+
+    switch name {
+    case "amp": return ("&", length)
+    case "lt": return ("<", length)
+    case "gt": return (">", length)
+    case "quot": return ("\"", length)
+    case "apos": return ("'", length)
+    default: break
+    }
+
+    guard name.hasPrefix("#") else { return nil }
+    var digits = name.dropFirst()
+    var radix = 10
+    if digits.first == "x" || digits.first == "X" {
+        digits = digits.dropFirst()
+        radix = 16
+    }
+    // `UInt32(_:radix:)` takes a leading sign, which a reference has not.
+    guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+    let value = UInt32(digits, radix: radix)
+    // NUL would end the label's markup, which GTK reads as a C string.
+    guard let value, value != 0, let scalar = Unicode.Scalar(value) else { return nil }
+    return (scalar, length)
 }

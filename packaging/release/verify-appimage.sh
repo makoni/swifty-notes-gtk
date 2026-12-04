@@ -78,7 +78,7 @@ if [ -n "$appdir" ] && [ -d "$appdir" ]; then
     # 5. The real binary must still sit beside the resource bundle SwiftPM
     #    emits next to it. linuxdeploy's `--executable` would have moved it to
     #    usr/bin and split the two.
-    if [ ! -d "$appdir/usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.resources" ]; then
+    if [ ! -d "$appdir/usr/libexec/swifty-notes/swifty-notes-gtk_SwiftyNotes.bundle" ]; then
         fail "the SwiftyNotes resource bundle is not beside usr/libexec/swifty-notes/swiftynotes"
     fi
 fi

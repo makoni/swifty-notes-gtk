@@ -3,7 +3,7 @@ name = "ratex_bridge"
 version = "0.1.0"
 edition = "2021"
 # The highest rust-version among the locked dependencies.
-rust-version = "1.88"
+rust-version = "1.85.1"
 license = "MIT"
 publish = false
 description = "Plain-C bridge over the RaTeX math engine for the Swifty Notes preview"
@@ -22,18 +22,18 @@ lto = true
 codegen-units = 1
 
 [dependencies]
-ratex-parser = "=0.1.15"
-ratex-layout = "=0.1.15"
+ratex-parser = "=0.1.16"
+ratex-layout = "=0.1.16"
 # The KaTeX fonts compiled in; without them RaTeX would look for font files
 # in the working directory.
-ratex-cairo = { version = "=0.1.15", features = ["embed-fonts"] }
-ratex-types = "=0.1.15"
-ratex-unicode-font = "=0.1.15"
+ratex-cairo = { version = "=0.1.16", features = ["embed-fonts"] }
+ratex-types = "=0.1.16"
+ratex-unicode-font = "=0.1.16"
 # To tell, as ratex-cairo does when it draws, which glyphs come out as
 # colour-emoji images. On every RaTeX bump, check emoji_image_count in
 # src/lib.rs against ratex-cairo's render_glyph / try_draw_emoji_png.
-ratex-font = "=0.1.15"
-ratex-font-loader = "=0.1.15"
+ratex-font = "=0.1.16"
+ratex-font-loader = "=0.1.16"
 # Same majors as ratex-cairo uses, so the types line up.
 cairo-rs = "0.20"
 ab_glyph = "0.2"

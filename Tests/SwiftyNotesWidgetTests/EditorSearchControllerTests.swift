@@ -13,7 +13,7 @@ struct EditorSearchControllerTests {
     ) {
         let app = Application(id: "me.spaceinbox.swiftynotes.tests.editorsearch.\(suffix)")
         try app.register()
-        var editor = MarkdownEditor()
+        let editor = MarkdownEditor()
         editor.setText(text)
         let bar = FindReplaceBar()
         let controller = EditorSearchController(bar: bar, view: editor.view, buffer: editor.buffer)

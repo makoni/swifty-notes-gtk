@@ -53,6 +53,16 @@ func sourceDependency(
 // these lists back, between the BEGIN and END lines, and fails if cargo
 // asks for anything else.
 let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
+
+// The macOS deployment target, 26.0 unless the environment says otherwise.
+// CI's macOS 27 compile check sets 27.0: the Homebrew bottles on that image
+// are built for 27, and linking them into a 26.0 binary draws a linker
+// warning per dylib. Releases build on macOS 26 and keep 26.0.
+let macOSDeploymentTarget: String = {
+    let requested = environment["SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET"]?
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return requested.isEmpty ? "26.0" : requested
+}()
 // BEGIN math bridge system libraries
 #if os(macOS)
 let mathBridgeSystemLibraries = [
@@ -82,7 +92,7 @@ let package = Package(
         // lies about portability — the dylib chain still requires macOS 26.0
         // at load time. Bump in lockstep with brew bottles if those get
         // rebuilt for a different floor. Linux ignores this clause.
-        .macOS("26.0")
+        .macOS(macOSDeploymentTarget)
     ],
     products: [
         .library(
@@ -144,10 +154,17 @@ let package = Package(
         sourceDependency(
             bundledPath: "flatpak-deps/swift-markdown",
             remoteURL: "https://github.com/swiftlang/swift-markdown.git",
-            revision: "55d66d9a9e8d4fd3f48d111b0d437e82fe451903"
+            // Needs swift-markdown #274 (HTMLFormatter escapes text and code):
+            // HTMLSubsetParser decodes entities and relies on it. Without it,
+            // tags inside a code block render as preview markup.
+            revision: "ea1d88be47afe8a731b3971d7b3fb7a3a6db1a5a"
         ),
         sourceDependency(
-            bundledPath: "flatpak-deps/swift-cmark",
+            // `cmark`, the directory swift-markdown itself looks for when
+            // SWIFTCI_USE_LOCAL_DEPS is set (the Flatpak sets it): both then
+            // name the same path, where a URL in swift-markdown and a path
+            // here drew a "conflicting identity" warning.
+            bundledPath: "flatpak-deps/cmark",
             remoteURL: "https://github.com/swiftlang/swift-cmark.git",
             minimumVersion: Version(0, 7, 0)
         )

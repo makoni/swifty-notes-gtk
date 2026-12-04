@@ -36,7 +36,7 @@ modules:
     sources:
       - type: git
         url: https://gitlab.gnome.org/GNOME/libspelling.git
-        tag: "0.4.10"
+        tag: "0.4.11"
 
   # Bundle hunspell dictionaries for the most common languages so spellcheck
   # works out-of-the-box on every Flatpak install. Without this the runtime's
@@ -115,6 +115,10 @@ modules:
         # network); its cargo config sits in this module's cargo/ directory.
         CARGO_HOME: /run/build/swifty-notes/cargo
         RATEX_BRIDGE_OFFLINE: "1"
+        # swift-markdown then takes cmark from ../cmark (flatpak-deps/cmark)
+        # instead of its GitHub URL, and drops its docc-plugin dependency,
+        # which an offline build could not fetch anyway.
+        SWIFTCI_USE_LOCAL_DEPS: "1"
     sources:
       - type: dir
         path: @SOURCE_PATH@
@@ -130,17 +134,17 @@ modules:
         dest: flatpak-deps/swift-adwaita
       - type: git
         url: https://github.com/swiftlang/swift-markdown.git
-        commit: 55d66d9a9e8d4fd3f48d111b0d437e82fe451903
+        commit: ea1d88be47afe8a731b3971d7b3fb7a3a6db1a5a
         dest: flatpak-deps/swift-markdown
       - type: git
         url: https://github.com/swiftlang/swift-cmark.git
-        commit: 924936d0427cb25a61169739a7660230bffa6ea6
-        dest: flatpak-deps/swift-cmark
+        commit: 437611671145d47e6d9679761b8a5987766f4ae5
+        dest: flatpak-deps/cmark
     build-commands:
       - rm -f Package.resolved && SWIFTY_NOTES_USE_BUNDLED_SWIFTPM_DEPS=1 packaging/release/assemble-install-root.sh --license-subdir me.spaceinbox.swiftynotes --repo-slug @REPO_SLUG@ --repo-ref @REPO_REF@ --dest flatpak-app --prefix /app
       - cp -a flatpak-app/app/. /app/
       - install -Dm644 flatpak-deps/swift-adwaita/LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-adwaita/LICENSE.txt
       - install -Dm644 flatpak-deps/swift-markdown/LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-markdown/LICENSE.txt
       - install -Dm644 flatpak-deps/swift-markdown/NOTICE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-markdown/NOTICE.txt
-      - install -Dm644 flatpak-deps/swift-cmark/COPYING /app/share/licenses/me.spaceinbox.swiftynotes/swift-cmark/COPYING
+      - install -Dm644 flatpak-deps/cmark/COPYING /app/share/licenses/me.spaceinbox.swiftynotes/swift-cmark/COPYING
       - install -Dm644 Sources/SwiftyNotes/Resources/gemoji-LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/gemoji/LICENSE.txt

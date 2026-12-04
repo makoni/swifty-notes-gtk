@@ -1,6 +1,6 @@
 name: swifty-notes
 title: Swifty Notes
-base: core24
+base: core26
 version: "1.6.0"
 summary: Native GTK markdown notes for Linux
 description: |
@@ -44,27 +44,22 @@ apps:
       LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/aarch64-linux-gnu:$LD_LIBRARY_PATH
 
 parts:
-  # The app links libspelling directly and the GNOME 46 platform snap does not
-  # ship it — a walk of that snap finds no libspelling at all — so the
-  # binary's DT_NEEDED on libspelling-1.so.1 had nothing to resolve against
-  # and the snap could not start. Bring the library in.
+  # The app links libspelling directly and the GNOME platform snap does not
+  # ship it: gnome-46-2404 had none, and gnome-core26 (GNOME 51) builds its
+  # stack from source without it too. An unresolvable DT_NEEDED on
+  # libspelling-1.so.2 would stop the snap before main, so bring it in.
   #
-  # Only the library, though: apt pulls 84 packages behind libspelling-1-1,
-  # GTK, gtksourceview, pango and the icon themes among them, a second copy of
-  # the stack the platform already provides. Hence the allowlist. libspelling
-  # also needs libicuuc and libicudata, which the platform lacks as well, but
-  # they are not listed here: the mesa-2404 GPU provider snap ships them, the
-  # gnome extension's cleanup step deletes any copy of them from prime because
-  # of that, and gpu-2404-provider-wrapper puts that snap's
-  # usr/lib/<triplet> on LD_LIBRARY_PATH at launch. Staging them would be
-  # 32 MB of libicudata that gets thrown away again.
+  # Only the library, though: apt pulls GTK, gtksourceview, pango and the
+  # icon themes in behind libspelling-1-2, a second copy of the stack the
+  # platform already provides. Hence the allowlist. libspelling's ICU
+  # dependency (libicu78) is in gnome-core26 itself.
   #
   # It has to be its own part: the app part passes CRAFT_PART_INSTALL to
   # assemble-install-root.sh, and that script starts by removing its --dest.
   libspelling:
     plugin: nil
     stage-packages:
-      - libspelling-1-1
+      - libspelling-1-2
     prime:
       - usr/lib/*/libspelling-1.so.*
 
@@ -74,10 +69,12 @@ parts:
     build-packages:
       - appstream
       - binutils
-      # The math engine (RaTeX) is Rust: noble's default rustc (1.75) is too
-      # old for its dependencies, so take the versioned 1.91 toolchain from
-      # noble-updates, plus a C compiler for the crates' build scripts.
-      - cargo-1.91
+      # Swift links with gold, which Ubuntu 26.04 ships apart from binutils.
+      - binutils-gold
+      # The math engine (RaTeX) is Rust. Ubuntu 26.04's default toolchain
+      # (1.93) is new enough for Sources/RaTeXBridge's rust-version; gcc is
+      # for the crates' build scripts.
+      - cargo
       - curl
       - desktop-file-utils
       - gcc
@@ -91,7 +88,7 @@ parts:
       - libc6-dev
       - libcurl4-openssl-dev
       - libedit2
-      - libgcc-13-dev
+      - libgcc-15-dev
       - libgtk-4-dev
       - libgtksourceview-5-dev
       - libadwaita-1-dev
@@ -99,27 +96,24 @@ parts:
       - libncurses-dev
       - libpython3-dev
       - libsqlite3-0
-      - libstdc++-13-dev
+      - libstdc++-15-dev
       - libxml2-dev
       - libz3-dev
       - pkg-config
       # Collects the Rust crates' licence files (scripts/build-ratex-bridge.sh).
       - python3
-      - rustc-1.91
+      - rustc
       - tzdata
       - unzip
       - zlib1g-dev
     override-build: |
       set -eux
 
-      prebuilt_install_root='packaging/out/install-root-usr'
-      if [ -x "${prebuilt_install_root}/usr/bin/swiftynotes" ] && [ -x "${prebuilt_install_root}/usr/libexec/swifty-notes/swiftynotes" ]; then
-        mkdir -p "${CRAFT_PART_INSTALL}"
-        cp -a "${prebuilt_install_root}/." "${CRAFT_PART_INSTALL}/"
-        exit 0
-      fi
+      # Always compiled here, never taken from a prebuilt install root: one
+      # built on Ubuntu 24.04 links libspelling-1.so.1, and core26 ships
+      # libspelling-1.so.2.
 
-      # The GNOME extension injects SDK build paths under /snap/gnome-46-2404-sdk.
+      # The GNOME extension injects SDK build paths under /snap/gnome-core26-sdk.
       # On amd64 those headers conflict with SwiftGlibc during source builds, so
       # build against the apt-provided development packages instead.
       export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -140,9 +134,9 @@ parts:
         PKG_CONFIG_PATH \
         PYTHONPATH
 
-      swift_branch='swift-6.4.0-release'
-      swift_version='swift-6.4.0-RELEASE'
-      swift_platform='ubuntu24.04'
+      swift_branch='swift-6.4.3-release'
+      swift_version='swift-6.4.3-RELEASE'
+      swift_platform='ubuntu26.04'
       swift_signing_key='52BB7E3DE28A71BE22EC05FFEF80A866B47A981F'
 
       case "$(dpkg --print-architecture)" in
@@ -167,15 +161,19 @@ parts:
       curl -fsSL "${swift_bin_url}" -o swift.tar.gz
       curl -fsSL "${swift_bin_url}.sig" -o swift.tar.gz.sig
       gpg --batch --quiet --keyserver keyserver.ubuntu.com --recv-keys "${swift_signing_key}"
-      gpg --batch --verify swift.tar.gz.sig swift.tar.gz
+      # gpgv checks the signature against exactly that key. `gpg --verify`
+      # does too, but warns that the key is not certified by a trusted
+      # signature, which an ephemeral keyring can never be.
+      gpg --batch --export "${swift_signing_key}" > swift-signing-key.gpg
+      gpgv --keyring ./swift-signing-key.gpg swift.tar.gz.sig swift.tar.gz
 
       rm -rf "${swift_toolchain_dir}"
       mkdir -p "${swift_toolchain_dir}"
       tar -xzf swift.tar.gz --directory "${swift_toolchain_dir}" --strip-components=1
 
-      rm -rf "${GNUPGHOME}" swift.tar.gz swift.tar.gz.sig
+      rm -rf "${GNUPGHOME}" swift.tar.gz swift.tar.gz.sig swift-signing-key.gpg
       unset GNUPGHOME
 
-      export PATH="${swift_toolchain_dir}/usr/bin:/usr/lib/rust-1.91/bin:${PATH}"
+      export PATH="${swift_toolchain_dir}/usr/bin:${PATH}"
 
       packaging/release/assemble-install-root.sh --dest "${CRAFT_PART_INSTALL}" --prefix /usr

@@ -277,7 +277,14 @@
                 return
             }
             let settings = GObjectRef(borrowing: UnsafeMutableRawPointer(settingsPointer))
-            var previousIMModule = settings.getProperty("gtk-im-module")
+            // Read into a string value: swift-adwaita's getProperty (before
+            // swift-adwaita#8) prepared an int for every property, which GLib
+            // refuses for this string one with a critical, and the restore
+            // below then wrote the wrong type.
+            var previousIMModule = GValueRef("")
+            previousIMModule.withUnsafeMutablePointer {
+                g_object_get_property(settings.gobjectPointer, "gtk-im-module", $0)
+            }
             var simpleIMModule = GValueRef("gtk-im-context-simple")
             settings.setProperty("gtk-im-module", value: &simpleIMModule)
             defer { settings.setProperty("gtk-im-module", value: &previousIMModule) }
