@@ -36,7 +36,7 @@ modules:
     sources:
       - type: git
         url: https://gitlab.gnome.org/GNOME/libspelling.git
-        tag: "0.4.10"
+        tag: "0.4.11"
 
   # Bundle hunspell dictionaries for the most common languages so spellcheck
   # works out-of-the-box on every Flatpak install. Without this the runtime's
