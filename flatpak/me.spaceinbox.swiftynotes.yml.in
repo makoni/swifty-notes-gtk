@@ -115,6 +115,10 @@ modules:
         # network); its cargo config sits in this module's cargo/ directory.
         CARGO_HOME: /run/build/swifty-notes/cargo
         RATEX_BRIDGE_OFFLINE: "1"
+        # swift-markdown then takes cmark from ../cmark (flatpak-deps/cmark)
+        # instead of its GitHub URL, and drops its docc-plugin dependency,
+        # which an offline build could not fetch anyway.
+        SWIFTCI_USE_LOCAL_DEPS: "1"
     sources:
       - type: dir
         path: @SOURCE_PATH@
@@ -135,12 +139,12 @@ modules:
       - type: git
         url: https://github.com/swiftlang/swift-cmark.git
         commit: 437611671145d47e6d9679761b8a5987766f4ae5
-        dest: flatpak-deps/swift-cmark
+        dest: flatpak-deps/cmark
     build-commands:
       - rm -f Package.resolved && SWIFTY_NOTES_USE_BUNDLED_SWIFTPM_DEPS=1 packaging/release/assemble-install-root.sh --license-subdir me.spaceinbox.swiftynotes --repo-slug @REPO_SLUG@ --repo-ref @REPO_REF@ --dest flatpak-app --prefix /app
       - cp -a flatpak-app/app/. /app/
       - install -Dm644 flatpak-deps/swift-adwaita/LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-adwaita/LICENSE.txt
       - install -Dm644 flatpak-deps/swift-markdown/LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-markdown/LICENSE.txt
       - install -Dm644 flatpak-deps/swift-markdown/NOTICE.txt /app/share/licenses/me.spaceinbox.swiftynotes/swift-markdown/NOTICE.txt
-      - install -Dm644 flatpak-deps/swift-cmark/COPYING /app/share/licenses/me.spaceinbox.swiftynotes/swift-cmark/COPYING
+      - install -Dm644 flatpak-deps/cmark/COPYING /app/share/licenses/me.spaceinbox.swiftynotes/swift-cmark/COPYING
       - install -Dm644 Sources/SwiftyNotes/Resources/gemoji-LICENSE.txt /app/share/licenses/me.spaceinbox.swiftynotes/gemoji/LICENSE.txt
