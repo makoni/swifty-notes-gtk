@@ -44,7 +44,9 @@ struct HTMLSubsetParser {
             }
 
             let nextTag = html[index...].firstIndex(of: "<") ?? html.endIndex
-            let text = String(html[index ..< nextTag])
+            // `PreviewHTMLFormatting` escapes the text it formats; the
+            // builder reads text nodes as plain text.
+            let text = decodingHTMLEntities(String(html[index ..< nextTag]))
             if !text.isEmpty {
                 stack[stack.count - 1].children.append(.text(text))
             }

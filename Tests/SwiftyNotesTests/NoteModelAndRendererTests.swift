@@ -644,6 +644,71 @@ struct NoteModelAndRendererTests {
         ])
     }
 
+    @Test("A fenced HTML code block keeps its tags verbatim")
+    func fencedHTMLCodeBlockKeepsItsTagsVerbatim() {
+        // swift-markdown's HTMLFormatter writes code unescaped, so the tags in
+        // the code used to be parsed again as preview markup and dropped.
+        let code = """
+        <p>
+        \t<a href="/en/blog">comparing</a>, <strong>bold</strong> and <code>--flag</code>
+        </p>
+
+        <h2>Heading</h2>
+        <ul>
+        \t<li><img src="/img/x.webp" style="width: 100%;"></li>
+        </ul>
+        <table><tr><td>cell</td></tr></table>
+        """
+        let blocks = MarkdownRenderer().blocks(for: "```html\n\(code)\n```", darkAppearance: false)
+
+        #expect(blocks == [.codeBlock(code: code + "\n", language: "html")])
+    }
+
+    @Test("A code block shows entities as written")
+    func codeBlockShowsEntitiesAsWritten() {
+        let blocks = MarkdownRenderer().blocks(for: "```\nTom &amp; Jerry &lt;p&gt; &#60;\n```", darkAppearance: false)
+
+        #expect(blocks == [.codeBlock(code: "Tom &amp; Jerry &lt;p&gt; &#60;\n", language: nil)])
+    }
+
+    @Test("Inline code keeps its tags verbatim")
+    func inlineCodeKeepsItsTagsVerbatim() throws {
+        let blocks = MarkdownRenderer().blocks(
+            for: "Wrap it in `<strong>x</strong>` or `a &amp; b`.",
+            darkAppearance: false,
+        )
+
+        guard case let .paragraph(text) = try #require(blocks.first), blocks.count == 1 else {
+            Issue.record("Expected a single paragraph, got \(blocks)")
+            return
+        }
+        #expect(text.plainText == "Wrap it in <strong>x</strong> or a &amp; b.")
+        #expect(!text.markup.contains("<b>"))
+    }
+
+    @Test("Escaped angle brackets in text stay text")
+    func escapedAngleBracketsInTextStayText() throws {
+        let blocks = MarkdownRenderer().blocks(for: "Use &lt;strong&gt;here&lt;/strong&gt; & more.", darkAppearance: false)
+
+        guard case let .paragraph(text) = try #require(blocks.first), blocks.count == 1 else {
+            Issue.record("Expected a single paragraph, got \(blocks)")
+            return
+        }
+        #expect(text.plainText == "Use <strong>here</strong> & more.")
+        #expect(!text.markup.contains("<b>"))
+    }
+
+    @Test("Entities in a raw HTML block are decoded")
+    func entitiesInRawHTMLBlockAreDecoded() throws {
+        let blocks = MarkdownRenderer().blocks(for: "<p>Tom &amp; Jerry &lt;3 &quot;x&quot; &#169; &#x2014;</p>", darkAppearance: false)
+
+        guard case let .paragraph(text) = try #require(blocks.first), blocks.count == 1 else {
+            Issue.record("Expected a single paragraph, got \(blocks)")
+            return
+        }
+        #expect(text.plainText == "Tom & Jerry <3 \"x\" © —")
+    }
+
     @Test("Renderer builds blocks for CLI seed note")
     func rendererBuildsBlocksForCLISeedNote() {
         let renderer = MarkdownRenderer()
