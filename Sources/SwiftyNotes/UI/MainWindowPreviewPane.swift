@@ -724,6 +724,7 @@ extension MainWindow {
 
     func showEditorContent() {
         guard splitView.content?.opaquePointer != editorPreviewPane.opaquePointer else { return }
+        splitView.content?.releaseWindowFocus()
         splitView.content = editorPreviewPane
     }
 
@@ -739,6 +740,7 @@ extension MainWindow {
         // stays on screen. detachPreviewPane() first frees the wrapper from
         // the Paned so it's unparented when it becomes the split content,
         // and the preview-side find bar stays available in preview-only mode.
+        editorPreviewPane.releaseWindowFocus()
         detachPreviewPane()
         guard splitView.content?.opaquePointer != previewPaneContent.opaquePointer else { return }
         splitView.content = previewPaneContent

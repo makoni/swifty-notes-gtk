@@ -444,7 +444,9 @@ struct MainWindowOutlineTests {
         #expect(Self.visibleDialog(of: window.window)?.debugHasBackdropClickDismissHook == true)
 
         Self.visibleDialog(of: window.window)?.debugEmitBackdropClickDismiss()
-        Self.waitUntil {
+        // `closed` fires once the close animation has run; 300 ms is about
+        // its length, so a loaded or debugged runner missed it.
+        Self.waitUntil(timeout: .seconds(3)) {
             window.activeCommandPalette == nil
         }
 

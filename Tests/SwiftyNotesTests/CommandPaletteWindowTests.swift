@@ -28,7 +28,7 @@
             let app = Application(id: "me.spaceinbox.swiftynotes.tests.palette.\(suffix)")
             try app.register()
             let parent = ApplicationWindow(application: app)
-            return CommandPaletteWindow(
+            let palette = CommandPaletteWindow(
                 transientFor: parent,
                 headings: headings,
                 currentID: currentID,
@@ -36,6 +36,11 @@
                 onPick: onPick,
                 onClosed: onClosed,
             )
+            // Present it as the app does: picking a row or pressing Escape
+            // closes the dialog, and closing one that was never presented
+            // is an Adwaita-CRITICAL.
+            palette.present()
+            return palette
         }
 
         private static let sampleHeadings: [Heading] = [
@@ -125,8 +130,8 @@
         /// This test emits `stop-search` directly (simulating what GTK does when
         /// the user presses Escape with focus on the search entry) and verifies that
         /// `dialog.close()` is called. We check `debugCloseCallCount` rather than
-        /// `onClosed` because `adw_dialog_close` only emits the GLib `closed` signal
-        /// for a dialog that has been presented to a window.
+        /// `onClosed` because the parent window is never mapped, so the dialog's
+        /// sheet never opens and `adw_dialog_close` defers the `closed` signal.
         @Test("Escape via stop-search signal closes the palette") @MainActor
         func escapeViaStopSearchSignalClosesThePalette() throws {
             let palette = try Self.makePalette(
