@@ -99,7 +99,7 @@ let package = Package(
             bundledPath: "flatpak-deps/swift-adwaita",
             overridePath: localSwiftAdwaitaPath,
             remoteURL: "https://github.com/makoni/swift-adwaita.git",
-            // Pinned to the 2.0.2 tag. What this app needs from the library
+            // Pinned to the 2.1.0 tag. What this app needs from the library
             // arrived in 1.6.0 and is still the floor:
             //   * Window.isActive — routes app-level accelerators to the
             //     focused external document window.
@@ -129,11 +129,17 @@ let package = Package(
             // GTK's toplevel reference: on 2.0.0 a released window was freed
             // while GTK still listed it, and the next text-direction walk
             // (LanguageSwitchingTests after MainWindowActionsTests) crashed.
+            // 2.1.0 is the floor now: its text getters include text an
+            // `invisible` tag hides. Before it, saving a note with a section
+            // collapsed in the outline wrote the file without that section
+            // (MainWindowOutlineTests guards it). It also detaches a popover
+            // from a destroyed parent (the sidebar's context menus) and reads
+            // properties with their own type in getProperty(_:).
             // Still pinned by revision rather than by version: the Flatpak
             // manifest needs a commit for its git source either way, and a
             // bump should follow validating a newer upstream rather than
             // SemVer auto-resolution.
-            revision: "c6b8a4ca5d89a47239b955c0174bf1849fb999ad"
+            revision: "1a1a48627546466ab6fd1fca297bbe924e6bbcbe"
         ),
         sourceDependency(
             bundledPath: "flatpak-deps/swift-markdown",

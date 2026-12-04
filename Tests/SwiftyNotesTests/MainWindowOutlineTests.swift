@@ -208,6 +208,36 @@ struct MainWindowOutlineTests {
         #expect(window.outlineSidebar.collapsedSections.contains("overview"))
     }
 
+    @Test("A section folded in the outline is still saved to the note") @MainActor
+    func aSectionFoldedInTheOutlineIsStillSavedToTheNote() throws {
+        let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.outline.foldsave")
+        window.debugLoadInitialNotes()
+        let markdown = """
+        # Doc
+
+        ## Overview
+
+        Overview body.
+
+        ## Features
+
+        Features body.
+        """
+        window.debugSetEditorText(markdown)
+        _ = window.debugPreviewText
+        window.outlineSidebar.toggleCollapsed("overview")
+        window.applyEditorFolding()
+
+        window.saveCurrentEditedNote(announceSuccess: false)
+
+        // Folding hides text in the editor only: the note on disk, and the
+        // text every other feature reads, still holds the folded section.
+        let selectedID = try #require(window.state.selectedNoteID)
+        let saved = try #require(try window.repository.loadNotes().first { $0.id == selectedID })
+        #expect(saved.content == markdown)
+        #expect(window.editor.buffer.text == markdown)
+    }
+
     @Test("Drag-to-reorder rewrites the editor buffer in section-block order") @MainActor
     func dragToReorderRewritesTheEditorBufferInSectionBlockOrder() throws {
         let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.outline.reorder")
