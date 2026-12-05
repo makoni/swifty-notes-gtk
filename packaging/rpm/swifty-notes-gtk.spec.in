@@ -35,5 +35,5 @@ cp -a usr %{buildroot}/
 /usr/share/metainfo/me.spaceinbox.swiftynotes.metainfo.xml
 
 %changelog
-* Tue Apr 08 2026 Sergey Armodin <makoni@users.noreply.github.com> - @VERSION@-1
+* @CHANGELOG_DATE@ Sergey Armodin <makoni@users.noreply.github.com> - @VERSION@-1
 - Automated release build.
