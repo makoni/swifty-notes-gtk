@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-10-30 12:40+0700\n"
+"POT-Creation-Date: 2026-12-05 14:31+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Dutch\n"
@@ -1309,6 +1309,30 @@ msgstr "Native Markdown-voorbeeld met het documentoverzicht om door lange notiti
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Volledige editor met de opmaakwerkbalk en het paneel met het documentoverzicht."
+
+msgid "This update fixes a bug that could lose text, and polishes the preview."
+msgstr "Deze update verhelpt een fout waardoor tekst verloren kon gaan, en verfijnt het voorbeeld."
+
+msgid "Saving a note while a section is collapsed in the outline no longer removes that section from the file. This also affected Markdown files opened directly."
+msgstr "Een notitie opslaan terwijl een sectie in het overzicht is ingeklapt, verwijdert die sectie niet langer uit het bestand. Dit gold ook voor rechtstreeks geopende Markdown-bestanden."
+
+msgid "Tables wider than the preview scroll sideways instead of wrapping their rows."
+msgstr "Tabellen die breder zijn dan het voorbeeld scrollen horizontaal in plaats van hun rijen af te breken."
+
+msgid "HTML tags inside code blocks and inline code are shown as written instead of disappearing."
+msgstr "HTML-tags in codeblokken en inline code worden getoond zoals ze geschreven zijn in plaats van te verdwijnen."
+
+msgid "Shell code blocks stay highlighted after a here-document whose end marker is quoted."
+msgstr "Shell-codeblokken blijven gemarkeerd na een here-document waarvan de eindmarkering tussen aanhalingstekens staat."
+
+msgid "Switching to the preview no longer selects the text of its first heading, which could also crash the app. The notes list and the outline keep the keyboard focus on the same note or heading when they update."
+msgstr "Overschakelen naar het voorbeeld selecteert niet langer de tekst van de eerste kop, wat de app ook kon laten crashen. De notitielijst en het overzicht houden bij het bijwerken de toetsenbordfocus op dezelfde notitie of kop."
+
+msgid "Stray dots no longer appear beside letters in the preview."
+msgstr "Naast letters in het voorbeeld verschijnen geen losse puntjes meer."
+
+msgid "The Snap package moves to the GNOME 51 platform, and the Flatpak gets a newer spell checker that fixes its language menu."
+msgstr "Het Snap-pakket stapt over op het GNOME 51-platform, en de Flatpak krijgt een nieuwere spellingcontrole waarin het taalmenu is hersteld."
 
 msgid "Swifty Notes now draws mathematical formulas, and writing and reading notes gets quicker."
 msgstr "Swifty Notes tekent nu wiskundige formules, en notities schrijven en lezen gaat sneller."
