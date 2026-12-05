@@ -189,7 +189,16 @@ jobs:
         run: echo "SWIFTY_NOTES_MACOS_DEPLOYMENT_TARGET=$(sw_vers -productVersion | cut -d. -f1-2)" >> "$GITHUB_ENV"
 
       - name: Install GTK + libspelling stack via Homebrew
-        run: brew install libadwaita gettext gtksourceview5 libspelling pkgconf
+        # Only formulae the runner lacks: the image already has some
+        # (gettext, pkgconf), and `brew install` warns about each.
+        run: |
+          missing=()
+          for formula in libadwaita gettext gtksourceview5 libspelling pkgconf; do
+            brew list --formula "$formula" >/dev/null 2>&1 || missing+=("$formula")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install "${missing[@]}"
+          fi
 
       - name: Compile locale files
         run: bash scripts/build-locales.sh

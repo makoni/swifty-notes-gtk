@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-10-30 12:40+0700\n"
+"POT-Creation-Date: 2026-12-05 14:31+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Japanese\n"
@@ -1298,6 +1298,30 @@ msgstr "長いノートを行き来するためのドキュメントアウトラ
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "書式ツールバーとドキュメントアウトラインのパネルを備えたエディター全体。"
+
+msgid "This update fixes a bug that could lose text, and polishes the preview."
+msgstr "このアップデートでは、テキストが失われることがある不具合を修正し、プレビューを改善しました。"
+
+msgid "Saving a note while a section is collapsed in the outline no longer removes that section from the file. This also affected Markdown files opened directly."
+msgstr "アウトラインでセクションを折りたたんだままノートを保存しても、そのセクションがファイルから消えなくなりました。直接開いた Markdown ファイルでも同じ問題がありました。"
+
+msgid "Tables wider than the preview scroll sideways instead of wrapping their rows."
+msgstr "プレビューより幅の広い表は、行を折り返さずに横にスクロールするようになりました。"
+
+msgid "HTML tags inside code blocks and inline code are shown as written instead of disappearing."
+msgstr "コードブロックやインラインコード内の HTML タグが消えずに、書いたとおりに表示されるようになりました。"
+
+msgid "Shell code blocks stay highlighted after a here-document whose end marker is quoted."
+msgstr "終端マーカーを引用符で囲んだヒアドキュメントの後も、シェルのコードブロックがハイライトされたままになりました。"
+
+msgid "Switching to the preview no longer selects the text of its first heading, which could also crash the app. The notes list and the outline keep the keyboard focus on the same note or heading when they update."
+msgstr "プレビューに切り替えたときに最初の見出しのテキストが選択されなくなりました。これはアプリのクラッシュにつながることもありました。ノート一覧とアウトラインは、更新されてもキーボードフォーカスを同じノートや見出しに保ちます。"
+
+msgid "Stray dots no longer appear beside letters in the preview."
+msgstr "プレビューの文字の横に余計な点が表示されなくなりました。"
+
+msgid "The Snap package moves to the GNOME 51 platform, and the Flatpak gets a newer spell checker that fixes its language menu."
+msgstr "Snap パッケージは GNOME 51 プラットフォームに移行し、Flatpak には言語メニューが修正された新しいスペルチェッカーが入りました。"
 
 msgid "Swifty Notes now draws mathematical formulas, and writing and reading notes gets quicker."
 msgstr "Swifty Notes が数式を描画できるようになり、ノートの作成と閲覧がさらに快適になりました。"

@@ -71,6 +71,20 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>This update fixes a bug that could lose text, and polishes the preview.</p>
+        <ul>
+          <li>Saving a note while a section is collapsed in the outline no longer removes that section from the file. This also affected Markdown files opened directly.</li>
+          <li>Tables wider than the preview scroll sideways instead of wrapping their rows.</li>
+          <li>HTML tags inside code blocks and inline code are shown as written instead of disappearing.</li>
+          <li>Shell code blocks stay highlighted after a here-document whose end marker is quoted.</li>
+          <li>Switching to the preview no longer selects the text of its first heading, which could also crash the app. The notes list and the outline keep the keyboard focus on the same note or heading when they update.</li>
+          <li>Stray dots no longer appear beside letters in the preview.</li>
+          <li>The Snap package moves to the GNOME 51 platform, and the Flatpak gets a newer spell checker that fixes its language menu.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.6.0" date="2026-10-30">
+      <description>
         <p>Swifty Notes now draws mathematical formulas, and writing and reading notes gets quicker.</p>
         <ul>
           <li>Formulas written in LaTeX appear in the preview as real mathematics: put one between single dollar signs inside a sentence, or between double dollar signs on lines of their own. Fractions, roots, matrices, aligned equations and chemical formulas are drawn natively, and also in note titles, the outline and the breadcrumb. A formula that cannot be read shows its source instead.</li>

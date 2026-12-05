@@ -130,7 +130,7 @@ modules:
       - @SOURCE_PATH@/flatpak/ratex-cargo-sources.json
       - type: git
         url: https://github.com/makoni/swift-adwaita.git
-        commit: f9c6decd129e76c4216bd735a724adbc663e736a
+        commit: f503642caab043bce5115683c0e9c6b7ad88e6d7
         dest: flatpak-deps/swift-adwaita
       - type: git
         url: https://github.com/swiftlang/swift-markdown.git

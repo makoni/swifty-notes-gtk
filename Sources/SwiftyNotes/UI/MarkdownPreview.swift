@@ -186,6 +186,10 @@ final class MarkdownPreview {
         static let badgeLineSpacing = 4
     }
 
+    /// Every text label of the preview carries it; see the rule in
+    /// ``previewCSS``.
+    static let repaintBoxCSSClass = "preview-repaint-box"
+
     private static let previewCSS = CSSProvider.loadGlobal("""
     .preview-list-row {
         margin-top: 1px;
@@ -278,6 +282,20 @@ final class MarkdownPreview {
     .preview-table-scroll {
         background: transparent;
         background-color: transparent;
+    }
+
+    /* A background too faint to see (it changes no pixel by more than
+       one level), so that GTK repaints a text widget's whole box when
+       the widget moves. GTK sizes a text node by its glyphs' unhinted
+       ink but draws them hinted, which can lift a glyph's top edge one
+       pixel row above that size. When the text moves, as rows below a
+       formula or code block do once those are laid out, GTK 4.24's GL
+       and Vulkan renderers repaint only the old size and leave that
+       row behind: stray dots beside the tops of letters like d and k.
+       The fill makes the box part of what is repainted. */
+    .preview-repaint-box,
+    .preview-code-sourceview text {
+        background-color: alpha(@window_bg_color, 0.004);
     }
 
     """)
@@ -1925,6 +1943,7 @@ final class MarkdownPreview {
 
         if let language, !language.isEmpty {
             let badge = Label(language.uppercased())
+            badge.addCSSClass(Self.repaintBoxCSSClass)
             badge.addCSSClass(.dimLabel)
             badge.addCSSClass("monospace")
             badge.xalign = 0
@@ -1977,7 +1996,7 @@ final class MarkdownPreview {
         if let rawID = language?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
            !rawID.isEmpty,
            let normalised = sourceLanguageAlias(for: rawID),
-           let lang = SourceLanguageManager.default.language(id: normalised)
+           let lang = SourceLanguages.manager.language(id: normalised)
         {
             buffer = SourceBuffer(language: lang)
             buffer.highlightSyntax = true
@@ -2307,6 +2326,7 @@ final class MarkdownPreview {
 
     private func makeListItemCells(text: RenderedText, depth: Int, marker: String, compact: Bool, taskIndex: Int?) -> (markerLabel: Label, contentLabel: Label) {
         let markerLabel = Label(displayMarker(for: marker, depth: depth))
+        markerLabel.addCSSClass(Self.repaintBoxCSSClass)
         markerLabel.xalign = 0
         markerLabel.yalign = 0
         markerLabel.valign = .start
@@ -3003,6 +3023,7 @@ final class MarkdownPreview {
 
     private func makeMarkupLabel(_ markup: String) -> Label {
         let label = Label("")
+        label.addCSSClass(Self.repaintBoxCSSClass)
         label.markup = markup
         label.wrap = true
         label.naturalWrapMode = .word

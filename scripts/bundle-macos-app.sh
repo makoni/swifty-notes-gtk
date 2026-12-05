@@ -122,6 +122,24 @@ fi
 
 echo "==> Bundling $APP_BUNDLE"
 
+# install_name_tool warns, on every edit of a signed Mach-O, that the edit
+# invalidates its signature. Homebrew's bottles and Xcode's link step sign
+# everything this script edits, so a build logged some 350 such lines. The
+# bundle is re-signed at the end (step 7), so each file's signature is
+# dropped right before install_name_tool edits it. dylibbundler runs
+# install_name_tool from PATH, hence a wrapper rather than a loop.
+INSTALL_NAME_TOOL="$(xcrun --find install_name_tool)"
+TOOL_WRAPPER_DIR="$(mktemp -d)"
+trap 'rm -rf "$TOOL_WRAPPER_DIR"' EXIT
+cat > "$TOOL_WRAPPER_DIR/install_name_tool" <<EOF
+#!/bin/bash
+# The file to edit is the last argument.
+codesign --remove-signature "\${!#}" 2>/dev/null || true
+exec "$INSTALL_NAME_TOOL" "\$@"
+EOF
+chmod +x "$TOOL_WRAPPER_DIR/install_name_tool"
+export PATH="$TOOL_WRAPPER_DIR:$PATH"
+
 # -- 1. dylib vendoring --------------------------------------------------------
 #
 # Flags:
@@ -313,8 +331,8 @@ done
 # -- 7. Re-sign ad-hoc --------------------------------------------------------
 #
 # `install_name_tool` and `dylibbundler` rewrite every Mach-O they touch,
-# which invalidates whatever code signature Xcode applied during the
-# link step. On macOS 15+ Gatekeeper silently refuses to exec a binary
+# so the wrapper above strips whatever code signature Xcode or Homebrew
+# applied. On macOS 15+ Gatekeeper silently refuses to exec a binary
 # with a broken signature (no error message, just exit 0 from the
 # parent shell) — so always re-sign at the end. `--sign -` is the
 # "ad-hoc" identity, fine for local distribution to other Macs that
