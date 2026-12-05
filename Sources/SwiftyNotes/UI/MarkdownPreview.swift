@@ -1996,7 +1996,7 @@ final class MarkdownPreview {
         if let rawID = language?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
            !rawID.isEmpty,
            let normalised = sourceLanguageAlias(for: rawID),
-           let lang = SourceLanguageManager.default.language(id: normalised)
+           let lang = SourceLanguages.manager.language(id: normalised)
         {
             buffer = SourceBuffer(language: lang)
             buffer.highlightSyntax = true

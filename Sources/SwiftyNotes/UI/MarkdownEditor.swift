@@ -25,7 +25,7 @@ struct MarkdownEditor {
     private let noSpellTagPointer: UnsafeMutableRawPointer?
 
     init() {
-        if let language = SourceLanguageManager.default.language(id: .markdown) {
+        if let language = SourceLanguages.manager.language(id: .markdown) {
             buffer = SourceBuffer(language: language)
         } else {
             buffer = SourceBuffer()
