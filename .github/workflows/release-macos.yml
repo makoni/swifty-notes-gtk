@@ -95,15 +95,17 @@ jobs:
         # could not be transferred" code). The local-dev README also
         # lists it under macOS prerequisites; CI just needs to mirror
         # that list.
+        #
+        # Only formulae the runner lacks are installed: the image already
+        # has some (pkgconf, pipx), and `brew install` warns about each.
         run: |
-          brew install \
-            libadwaita \
-            gtksourceview5 \
-            adwaita-icon-theme \
-            libspelling \
-            pkgconf \
-            dylibbundler \
-            pipx
+          missing=()
+          for formula in libadwaita gtksourceview5 adwaita-icon-theme libspelling pkgconf dylibbundler pipx; do
+            brew list --formula "$formula" >/dev/null 2>&1 || missing+=("$formula")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            brew install "${missing[@]}"
+          fi
 
       # `dmgbuild` (not `create-dmg` or raw `hdiutil`) writes the
       # `.DS_Store` directly via the `ds_store` Python module, so the
