@@ -77,9 +77,16 @@ mkdir -p \
 archive_name="${package_name}-${version}-root.tar.gz"
 tar -C "$install_root" -czf "${top_dir}/SOURCES/${archive_name}" usr
 
+# The changelog's one entry is this build, so it carries the build's date
+# (SOURCE_DATE_EPOCH when set) in rpm's "Wed Apr 08 2026" form. A date
+# fixed in the template had the wrong weekday, and rpmbuild warned
+# "bogus date in %changelog".
+changelog_date="$(LC_ALL=C date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}" '+%a %b %d %Y')"
+
 sed \
     -e "s|@VERSION@|${version}|g" \
     -e "s|@BUILD_ARCH@|${build_arch}|g" \
+    -e "s|@CHANGELOG_DATE@|${changelog_date}|g" \
     "${repo_root}/packaging/rpm/${package_name}.spec.in" \
     > "${top_dir}/SPECS/${package_name}.spec"
 
