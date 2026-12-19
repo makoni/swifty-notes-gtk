@@ -136,4 +136,40 @@ struct MarkdownOutlineExtractorTests {
         #expect(headings == MarkdownOutlineExtractor.extract(markdown: markdown, blocks: blocks))
         #expect(headings.map(\.line) == [1, 7])
     }
+
+    @Test("A heading inside a blockquote does not shift the lines of the headings after it")
+    func aHeadingInsideABlockquoteDoesNotShiftTheLinesOfTheHeadingsAfterIt() {
+        // The preview folds the whole quote into one block, so `Quoted`
+        // is no outline row — and must not take a line from the rows
+        // that follow it.
+        let markdown = "# A\n\n> ## Quoted\n\nA body\n\n# B\n\nB body\n\n# C\n\nC body"
+        let blocks = MarkdownRenderer().blocks(for: markdown, darkAppearance: false)
+        let headings = MarkdownOutlineExtractor.extract(markdown: markdown, blocks: blocks)
+        #expect(headings.map(\.text) == ["A", "B", "C"])
+        #expect(headings.map(\.line) == [1, 7, 11])
+    }
+
+    @Test("A raw HTML heading gets its own line and does not push the last heading out")
+    func aRawHTMLHeadingGetsItsOwnLineAndDoesNotPushTheLastHeadingOut() {
+        let markdown = "# A\n\n<h2>Raw</h2>\n\n<div>\n<h3>Inner</h3>\n</div>\n\n# B\n\nB body"
+        let blocks = MarkdownRenderer().blocks(for: markdown, darkAppearance: false)
+        let headings = MarkdownOutlineExtractor.extract(markdown: markdown, blocks: blocks)
+        #expect(headings.map(\.text) == ["A", "Raw", "Inner", "B"])
+        #expect(headings.map(\.line) == [1, 3, 6, 9])
+    }
+
+    @Test("A heading the renderer shows that the source walk cannot place is left out, not given another heading's line")
+    func aHeadingTheSourceWalkCannotPlaceIsLeftOut() {
+        let markdown = "# A\n\nbody\n\n## B"
+        let blocks: [RenderedBlock] = [
+            .heading(level: 1, text: .plain("A")),
+            .heading(level: 3, text: .plain("Phantom")),
+            .heading(level: 2, text: .plain("B")),
+        ]
+        let headings = MarkdownOutlineExtractor.extract(markdown: markdown, blocks: blocks)
+        #expect(headings == [
+            Heading(id: "a", level: 1, text: "A", blockIndex: 0, line: 1),
+            Heading(id: "b", level: 2, text: "B", blockIndex: 2, line: 5),
+        ])
+    }
 }

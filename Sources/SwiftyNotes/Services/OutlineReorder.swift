@@ -22,6 +22,11 @@ enum OutlineReorder {
         guard movingID != beforeTargetID else { return nil }
         guard let source = headings.first(where: { $0.id == movingID }) else { return nil }
         guard let target = headings.first(where: { $0.id == beforeTargetID }) else { return nil }
+        // Rows carry the line they were extracted at. If that line no longer
+        // holds a heading (stale rows, or a row mapped to the wrong line),
+        // cutting there would move somebody else's text: refuse instead.
+        let headingLines = MarkdownOutlineExtractor.headingLines(in: markdown)
+        guard headingLines.contains(source.line), headingLines.contains(target.line) else { return nil }
 
         let sourceStart = source.line // 1-based
         var sourceEnd = totalLines(in: markdown) // 1-based inclusive sentinel

@@ -154,4 +154,49 @@ struct OutlineReorderTests {
         """
         #expect(moved == expected)
     }
+
+    @Test("Moving a section in a note with a quoted heading moves exactly that section")
+    func movingASectionInANoteWithAQuotedHeadingMovesExactlyThatSection() {
+        let markdown = "# A\n\n> ## Quoted\n\nA body\n\n# B\n\nB body\n\n# C\n\nC body"
+        let blocks = MarkdownRenderer().blocks(for: markdown, darkAppearance: false)
+        let headings = MarkdownOutlineExtractor.extract(markdown: markdown, blocks: blocks)
+        let moved = OutlineReorder.movedMarkdown(
+            markdown,
+            movingID: "c",
+            beforeTargetID: "b",
+            headings: headings,
+        )
+        #expect(moved == "# A\n\n> ## Quoted\n\nA body\n\n# C\n\nC body\n# B\n\nB body\n")
+    }
+
+    @Test("Refuses to move when a heading's line no longer holds a heading")
+    func refusesToMoveWhenAHeadingsLineNoLongerHoldsAHeading() {
+        let markdown = """
+        # A
+
+        A body
+
+        # B
+
+        B body
+        """
+        // Stale rows: B's line points at A's body.
+        let stale: [Heading] = [
+            .init(id: "a", level: 1, text: "A", blockIndex: 0, line: 1),
+            .init(id: "b", level: 1, text: "B", blockIndex: 2, line: 3),
+        ]
+        #expect(OutlineReorder.movedMarkdown(markdown, movingID: "b", beforeTargetID: "a", headings: stale) == nil)
+        #expect(OutlineReorder.movedMarkdown(markdown, movingID: "a", beforeTargetID: "b", headings: stale) == nil)
+    }
+
+    @Test("Refuses to move a heading that sits inside a blockquote")
+    func refusesToMoveAHeadingThatSitsInsideABlockquote() {
+        let markdown = "# A\n\n> ## Quoted\n\n# B"
+        let headings: [Heading] = [
+            .init(id: "a",      level: 1, text: "A",      blockIndex: 0, line: 1),
+            .init(id: "quoted", level: 2, text: "Quoted", blockIndex: 1, line: 3),
+            .init(id: "b",      level: 1, text: "B",      blockIndex: 2, line: 5),
+        ]
+        #expect(OutlineReorder.movedMarkdown(markdown, movingID: "quoted", beforeTargetID: "a", headings: headings) == nil)
+    }
 }
