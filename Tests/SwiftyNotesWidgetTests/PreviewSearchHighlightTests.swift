@@ -503,5 +503,26 @@ struct PreviewSearchHighlightTests {
         preview.applySearchHighlights(matches: newMatches, activeIndex: 0)
         #expect(!preview.debugHighlightedLabelPointers.isEmpty)
     }
+
+    @Test("Code-block highlights after a skin-tone emoji cover exactly the matches") @MainActor
+    func codeBlockHighlightsAfterASkinToneEmojiCoverExactlyTheMatches() throws {
+        // The code block's SourceBuffer counts offsets in Unicode
+        // scalars; 👍🏽 is one Character but two scalars.
+        let preview = try Self.makePreview(suffix: "code-tag-emoji", markdown: """
+        ```
+        👍🏽 findMe findMe
+        ```
+        """)
+        let matches = MarkdownSearchEngine.search(
+            blocks: preview.debugLastRenderedBlocks,
+            query: "findMe",
+            options: .init(),
+        )
+        #expect(matches.count == 2)
+        preview.applySearchHighlights(matches: matches, activeIndex: 0)
+        let buffer = try #require(preview.codeBlockBuffers[matches[0].blockIndex])
+        #expect(buffer.debugRuns(taggedWith: "swifty-notes-search-match-active") == ["findMe"])
+        #expect(buffer.debugRuns(taggedWith: "swifty-notes-search-match") == ["findMe"])
+    }
 }
 #endif

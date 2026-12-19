@@ -237,5 +237,116 @@ struct EditorSearchControllerTests {
         #expect(rig.bar.countLabel.text == "No matches")
         #expect(rig.bar.countLabel.visible == true)
     }
+
+    // GtkTextBuffer offsets count Unicode scalars, Swift's String
+    // distances count Characters. The texts below put a multi-scalar
+    // Character (skin-tone emoji, flag, combining accent) before the
+    // matches so the two units disagree.
+
+    @Test("Selecting a match after a skin-tone emoji selects the match itself") @MainActor
+    func selectingAMatchAfterASkinToneEmojiSelectsTheMatchItself() throws {
+        let rig = try Self.makeRig(suffix: "emoji-select", text: "👍🏽 cat cat")
+        rig.editor.buffer.placeCursor(at: 0)
+        rig.bar.debugTypeQuery("cat")
+        #expect(rig.controller.debugActiveIndex == 0)
+        // 👍🏽 is two scalars, so the first "cat" starts at offset 3.
+        #expect(rig.editor.buffer.selectedRange == 3..<6)
+        #expect(Self.selectedText(of: rig.editor.buffer) == "cat")
+    }
+
+    @Test("Highlights after a flag emoji cover exactly the matches") @MainActor
+    func highlightsAfterAFlagEmojiCoverExactlyTheMatches() throws {
+        let rig = try Self.makeRig(suffix: "emoji-highlight", text: "🇷🇺 abc abc")
+        rig.editor.buffer.placeCursor(at: 0)
+        rig.bar.debugTypeQuery("abc")
+        #expect(rig.editor.buffer.debugRuns(taggedWith: "swifty-notes-search-match-active") == ["abc"])
+        #expect(rig.editor.buffer.debugRuns(taggedWith: "swifty-notes-search-match") == ["abc"])
+    }
+
+    @Test("Replace after a flag emoji replaces only the match") @MainActor
+    func replaceAfterAFlagEmojiReplacesOnlyTheMatch() throws {
+        let rig = try Self.makeRig(suffix: "emoji-replaceone", text: "🇷🇺 abc abc")
+        rig.bar.setVisible(true, mode: .replace)
+        rig.editor.buffer.placeCursor(at: 0)
+        rig.bar.debugTypeQuery("abc")
+        rig.bar.replacement = "X"
+        rig.bar.debugClickReplace()
+        #expect(rig.editor.buffer.text == "🇷🇺 X abc")
+        // Steps on to the remaining "abc": 🇷🇺 (2) + " X " (3) = 5.
+        #expect(rig.editor.buffer.selectedRange == 5..<8)
+        #expect(Self.selectedText(of: rig.editor.buffer) == "abc")
+    }
+
+    @Test("Replace directly after a skin-tone emoji keeps the emoji whole") @MainActor
+    func replaceDirectlyAfterASkinToneEmojiKeepsTheEmojiWhole() throws {
+        let rig = try Self.makeRig(suffix: "emoji-adjacent", text: "👍🏽cat")
+        rig.bar.setVisible(true, mode: .replace)
+        rig.editor.buffer.placeCursor(at: 0)
+        rig.bar.debugTypeQuery("cat")
+        rig.bar.replacement = "dog"
+        rig.bar.debugClickReplace()
+        #expect(Array(rig.editor.buffer.text.unicodeScalars) == Array("👍🏽dog".unicodeScalars))
+    }
+
+    @Test("Replace all after a combining accent keeps the text intact") @MainActor
+    func replaceAllAfterACombiningAccentKeepsTheTextIntact() throws {
+        let rig = try Self.makeRig(suffix: "combining-replaceall", text: "e\u{301} x x")
+        rig.bar.setVisible(true, mode: .replace)
+        var observed: Int?
+        rig.controller.onReplaceAllCompleted = { observed = $0 }
+        rig.bar.debugTypeQuery("x")
+        rig.bar.replacement = "YY"
+        rig.bar.debugClickReplaceAll()
+        #expect(Array(rig.editor.buffer.text.unicodeScalars) == Array("e\u{301} YY YY".unicodeScalars))
+        #expect(observed == 2)
+    }
+
+    @Test("Auto-step reads the cursor offset in scalars after flag emoji") @MainActor
+    func autoStepReadsTheCursorOffsetInScalarsAfterFlagEmoji() throws {
+        let rig = try Self.makeRig(suffix: "emoji-cursor", text: "🇷🇺🇷🇺 cat x cat")
+        // Scalar offset 5 is right before the first "cat" (two flags
+        // of two scalars each, then a space).
+        rig.editor.buffer.placeCursor(at: 5)
+        rig.bar.debugTypeQuery("cat")
+        #expect(rig.controller.debugActiveIndex == 0)
+        #expect(rig.editor.buffer.selectedRange == 5..<8)
+    }
+
+    @MainActor
+    private static func selectedText(of buffer: SourceBuffer) -> String? {
+        FindReplaceCoordinator.substring(of: buffer.text, scalarOffsets: buffer.selectedRange)
+    }
+}
+
+extension SourceBuffer {
+    /// The runs of buffer text that carry the GtkTextTag named
+    /// `tagName`, in document order. Reads the buffer through GTK's
+    /// own iterators, so the result is what the user sees painted.
+    @MainActor
+    func debugRuns(taggedWith tagName: String) -> [String] {
+        let bufferPointer = UnsafeMutablePointer<GtkTextBuffer>(opaquePointer)
+        guard let table = gtk_text_buffer_get_tag_table(bufferPointer),
+              let tag = gtk_text_tag_table_lookup(table, tagName)
+        else { return [] }
+        var runs: [String] = []
+        var current = String.UnicodeScalarView()
+        let count = Int(gtk_text_buffer_get_char_count(bufferPointer))
+        for offset in 0..<count {
+            var iter = GtkTextIter()
+            gtk_text_buffer_get_iter_at_offset(bufferPointer, &iter, Int32(offset))
+            if gtk_text_iter_has_tag(&iter, tag) != 0,
+               let scalar = Unicode.Scalar(gtk_text_iter_get_char(&iter))
+            {
+                current.append(scalar)
+            } else if !current.isEmpty {
+                runs.append(String(current))
+                current = String.UnicodeScalarView()
+            }
+        }
+        if !current.isEmpty {
+            runs.append(String(current))
+        }
+        return runs
+    }
 }
 #endif

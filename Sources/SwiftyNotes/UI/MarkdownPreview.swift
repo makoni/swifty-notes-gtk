@@ -1260,8 +1260,8 @@ final class MarkdownPreview {
         swifty_notes_search_clear_tags(bufferPointer, matchTag, activeTag)
         for (match, isActive) in hits {
             let blockText = match.blockText
-            let startOffset = blockText.distance(from: blockText.startIndex, to: match.range.lowerBound)
-            let endOffset = blockText.distance(from: blockText.startIndex, to: match.range.upperBound)
+            let startOffset = blockText.textBufferOffset(of: match.range.lowerBound)
+            let endOffset = blockText.textBufferOffset(of: match.range.upperBound)
             let tag = isActive ? activeTag : matchTag
             guard let tag else { continue }
             swifty_notes_search_apply_tag(

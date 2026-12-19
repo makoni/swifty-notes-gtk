@@ -150,8 +150,8 @@ final class EditorSearchController {
         guard !matches.isEmpty else { return }
         let text = buffer.text
         for (index, match) in matches.enumerated() {
-            let startOffset = text.distance(from: text.startIndex, to: match.lowerBound)
-            let endOffset = text.distance(from: text.startIndex, to: match.upperBound)
+            let startOffset = text.textBufferOffset(of: match.lowerBound)
+            let endOffset = text.textBufferOffset(of: match.upperBound)
             let tag = (index == activeIndex) ? activeMatchTagPointer : matchTagPointer
             guard let tag else { continue }
             swifty_notes_search_apply_tag(
@@ -190,11 +190,7 @@ final class EditorSearchController {
             // First step after a query change. Pick the first match
             // at or after the cursor (forward direction) or the last
             // one at or before the cursor (backward).
-            let cursorOffset = buffer.selectedRange.lowerBound
-            let cursorIndex = text.index(
-                text.startIndex,
-                offsetBy: min(cursorOffset, text.count),
-            )
+            let cursorIndex = text.index(atTextBufferOffset: buffer.selectedRange.lowerBound)
             if forward {
                 newIndex = matches.firstIndex(where: { $0.lowerBound >= cursorIndex }) ?? 0
             } else {
@@ -214,8 +210,8 @@ final class EditorSearchController {
         guard matches.indices.contains(index) else { return }
         let text = buffer.text
         let match = matches[index]
-        let startOffset = text.distance(from: text.startIndex, to: match.lowerBound)
-        let endOffset = text.distance(from: text.startIndex, to: match.upperBound)
+        let startOffset = text.textBufferOffset(of: match.lowerBound)
+        let endOffset = text.textBufferOffset(of: match.upperBound)
         buffer.select(range: startOffset..<endOffset)
         scrollViewToCursor()
     }
@@ -274,8 +270,8 @@ final class EditorSearchController {
         else { return }
         let text = buffer.text
         let match = matches[active]
-        let startOffset = text.distance(from: text.startIndex, to: match.lowerBound)
-        let endOffset = text.distance(from: text.startIndex, to: match.upperBound)
+        let startOffset = text.textBufferOffset(of: match.lowerBound)
+        let endOffset = text.textBufferOffset(of: match.upperBound)
         let matchedSubstring = String(text[match])
         let replacement = expandReplacement(for: matchedSubstring)
 
@@ -308,8 +304,8 @@ final class EditorSearchController {
         // CURRENT buffer text, then apply them back-to-front so
         // earlier ranges aren't shifted by later edits.
         let replacements: [(Range<Int>, String)] = snapshot.map { range in
-            let startOffset = text.distance(from: text.startIndex, to: range.lowerBound)
-            let endOffset = text.distance(from: text.startIndex, to: range.upperBound)
+            let startOffset = text.textBufferOffset(of: range.lowerBound)
+            let endOffset = text.textBufferOffset(of: range.upperBound)
             let matchedSubstring = String(text[range])
             let expanded = expandReplacement(for: matchedSubstring)
             return (startOffset..<endOffset, expanded)
