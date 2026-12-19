@@ -61,7 +61,20 @@ enum MarkdownNoSpellRanges {
             let run = runLength(at: i)
             var j = i + run
             var closeEnd: Int?
+            // A code span stays inside one paragraph, so the closing run
+            // must be found before the first blank line. The opener's own
+            // line has content (the run), so start as such.
+            var lineHasContent = true
             while j < scalars.count {
+                if scalars[j] == "\n" {
+                    if !lineHasContent { break }
+                    lineHasContent = false
+                    j += 1
+                    continue
+                }
+                if scalars[j] != " " && scalars[j] != "\t" {
+                    lineHasContent = true
+                }
                 guard scalars[j] == "`" else {
                     j += 1
                     continue

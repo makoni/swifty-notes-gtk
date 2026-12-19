@@ -27,6 +27,16 @@ struct MarkdownNoSpellRangesTests {
         #expect(ranges.isEmpty)
     }
 
+    @Test("Inline code span does not pair across a blank line")
+    func inlineCodeSpanDoesNotPairAcrossABlankLine() {
+        // A code span stays inside one paragraph; the backtick in the
+        // next paragraph must not close the one before the blank line.
+        #expect(MarkdownNoSpellRanges.ranges(in: "`a\n\n`b").isEmpty)
+        #expect(MarkdownNoSpellRanges.ranges(in: "`a\n  \n`b").isEmpty)
+        // A single newline does not end the span.
+        #expect(covered("`a\nb`") == ["`a\nb`"])
+    }
+
     @Test("Fenced code block from opener to closer is skipped including the fence lines")
     func fencedCodeBlockFromOpenerToCloserIsSkippedIncludingTheFence() throws {
         let text = """
