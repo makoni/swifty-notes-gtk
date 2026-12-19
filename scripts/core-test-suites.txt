@@ -10,6 +10,7 @@ LongStringLayoutTests
 MainWindowActionsTests
 MainWindowCoreTests
 MarkdownFormattingTests
+MarkdownLinkPasteTests
 MarkdownListContinuationTests
 MarkdownNoSpellRangesTests
 MarkdownOutlineExtractorTests

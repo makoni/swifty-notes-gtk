@@ -104,6 +104,26 @@ import Testing
         #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: textBefore))
     }
 
+    @Test("Cursor at start of a fresh line after trailing newline is plain text despite unmatched backtick on previous line")
+    func cursorAtStartOfFreshLineAfterTrailingNewlineIsPlainText() {
+        #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: "Run `swift build\n"))
+        #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: "Earlier line with stray ` backtick\n"))
+        #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: "`\n"))
+    }
+
+    @Test("Trailing newline preserves fence state but not inline backticks after a closed fence")
+    func trailingNewlinePreservesFenceState() {
+        // Fence state is separate from inline ticks: a trailing newline
+        // must not clear it either way.
+        #expect(MarkdownLinkPaste.isInCodeContext(textBefore: "```\n"))
+        #expect(MarkdownLinkPaste.isInCodeContext(textBefore: "```swift\n"))
+        #expect(MarkdownLinkPaste.isInCodeContext(textBefore: "```\ncode\n"))
+        #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: "```\ncode\n```\n"))
+        // After a closed fence, an unmatched tick on the last line must
+        // still reset at the trailing newline.
+        #expect(!MarkdownLinkPaste.isInCodeContext(textBefore: "```\ncode\n```\n`x\n"))
+    }
+
     // MARK: - Transform decision
 
     @Test("Bare URL paste with no selection wraps as duplicate link")

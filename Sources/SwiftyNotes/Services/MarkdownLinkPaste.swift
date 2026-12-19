@@ -60,15 +60,16 @@ public enum MarkdownLinkPaste {
             }
             if lineEnd == textBefore.endIndex { break }
             lineStart = textBefore.index(after: lineEnd)
-            if lineStart < textBefore.endIndex {
-                // Crossing into a new line resets inline state since
-                // CommonMark's `` ` `` runs cannot span newlines.
-                inlineTicksOnCurrentLine = 0
-            }
+            // Crossing into a new line resets inline state since
+            // CommonMark's `` ` `` runs cannot span newlines. This must
+            // happen even when the cursor sits at the start of that new
+            // line (lineStart == endIndex): the previous line's unmatched
+            // backticks must not leak into it.
+            inlineTicksOnCurrentLine = 0
         }
 
         if insideFence { return true }
-        return inlineTicksOnCurrentLine.isMultiple(of: 2) == false
+        return !inlineTicksOnCurrentLine.isMultiple(of: 2)
     }
 
     /// Decides whether to wrap the clipboard payload, and what the
