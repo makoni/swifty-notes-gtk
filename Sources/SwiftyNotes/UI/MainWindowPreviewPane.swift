@@ -26,6 +26,10 @@ extension MainWindow {
         }
     }
 
+    func outlineHeadings(for markdown: String) -> [Heading] {
+        MarkdownOutlineExtractor.extract(markdown: markdown, blocks: buildPreviewBlocks(for: markdown))
+    }
+
     private func buildPreviewBlocks(for markdown: String) -> [RenderedBlock] {
 #if DEBUG
         previewBlockBuildCount += 1

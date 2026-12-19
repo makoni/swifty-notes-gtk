@@ -306,6 +306,43 @@ struct MainWindowOutlineTests {
         }
     }
 
+    @Test("Drag-to-reorder dropped before the outline catches up with an edit moves the right lines") @MainActor
+    func dragToReorderDroppedBeforeTheOutlineCatchesUpMovesTheRightLines() throws {
+        // Regression: the reorder took line numbers from the outline
+        // snapshot, which only refreshes with the deferred preview
+        // render. A drop landing inside that window cut the old line
+        // ranges out of the new text and scrambled the note.
+        let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.outline.reorderstale")
+        window.debugLoadInitialNotes()
+        window.debugSetEditorText("## A\nA body.\n## B\nB body.")
+        _ = window.debugPreviewText
+        #expect(window.currentHeadings.map(\.line) == [1, 3])
+
+        // Two lines above every heading; no flush, so the outline
+        // still holds the old line numbers when the drop arrives.
+        window.editor.buffer.placeCursor(at: 0)
+        window.editor.buffer.insertAtCursor("Intro\n\n")
+        window.reorderOutlineSection(movingID: "b", beforeTargetID: "a")
+
+        #expect(window.editor.buffer.text == "Intro\n\n## B\nB body.\n## A\nA body.")
+    }
+
+    @Test("Drag-to-reorder of a heading renamed since the outline refreshed leaves the text alone") @MainActor
+    func dragToReorderOfAHeadingRenamedSinceTheOutlineRefreshedLeavesTheText() throws {
+        let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.outline.reordergone")
+        window.debugLoadInitialNotes()
+        window.debugSetEditorText("## A\nA body.\n## B\nB body.")
+        _ = window.debugPreviewText
+
+        // The outline row being dragged still says "b", but the text
+        // no longer has that heading.
+        let renamed = "## A\nA body.\n## C\nC body."
+        window.debugSetEditorText(renamed)
+        window.reorderOutlineSection(movingID: "b", beforeTargetID: "a")
+
+        #expect(window.editor.buffer.text == renamed)
+    }
+
     @Test("Clicking every outline row in turn leaves the clicked row active, never the one above") @MainActor
     func clickingEveryOutlineRowInTurnLeavesTheClickedRowActiveNever() throws {
         // Regression: with smooth-scroll animations enabled, an in-

@@ -633,6 +633,12 @@ extension ExternalDocumentWindow {
         guard shouldRefreshPreview else { return }
         refreshPreview()
     }
+
+    // ``OutlineHosting`` requirement; here because the block builder is
+    // private to this file.
+    func outlineHeadings(for markdown: String) -> [Heading] {
+        MarkdownOutlineExtractor.extract(markdown: markdown, blocks: buildPreviewBlocks(for: markdown))
+    }
 }
 
 @MainActor

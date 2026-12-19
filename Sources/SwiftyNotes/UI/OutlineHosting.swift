@@ -31,6 +31,10 @@ protocol OutlineHosting: AnyObject {
     var outlineSidebar: OutlineSidebar { get }
     var currentHeadings: [Heading] { get set }
     var outlineScrollSpyDriver: OutlineScrollSpyDriver? { get }
+    /// Headings of `markdown`, extracted the way ``currentHeadings`` is
+    /// (same block pipeline, same slug ids). For callers that must not
+    /// act on a snapshot the deferred preview render has yet to refresh.
+    func outlineHeadings(for markdown: String) -> [Heading]
 }
 
 @MainActor
@@ -96,13 +100,21 @@ extension OutlineHosting {
     /// Drag-to-reorder handler. Rewrites the source markdown and pushes
     /// it into the buffer; the typing-refresh path re-extracts the
     /// outline and the panel snaps to the new shape.
+    ///
+    /// The headings are re-extracted from the buffer rather than taken
+    /// from ``currentHeadings``: that snapshot only refreshes with the
+    /// deferred preview render, so a drop right after an edit would
+    /// splice the new text at the old line numbers. Ids are slugs, so
+    /// the dragged rows still resolve after lines shift; a heading
+    /// renamed or deleted since the snapshot no longer resolves and the
+    /// drop is ignored.
     func reorderOutlineSection(movingID: String, beforeTargetID: String) {
         let currentMarkdown = editor.buffer.text
         guard let rewritten = OutlineReorder.movedMarkdown(
             currentMarkdown,
             movingID: movingID,
             beforeTargetID: beforeTargetID,
-            headings: currentHeadings,
+            headings: outlineHeadings(for: currentMarkdown),
         ) else {
             return
         }
