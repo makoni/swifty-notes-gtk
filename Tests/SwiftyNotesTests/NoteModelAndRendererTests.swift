@@ -524,6 +524,72 @@ struct NoteModelAndRendererTests {
         #expect(toggled == original)
     }
 
+    /// Clicks the rendered task whose text is `text` the way the preview
+    /// does: takes the index the renderer stamped on it and hands it to
+    /// ``TaskListToggle``.
+    private func toggleRenderedTask(_ text: String, in markdown: String) throws -> String {
+        let blocks = MarkdownRenderer().blocks(for: markdown, darkAppearance: false)
+        let taskIndex = blocks.compactMap { block -> Int? in
+            guard case let .listItem(itemText, _, _, _, taskIndex) = block,
+                  itemText.plainText == text
+            else { return nil }
+            return taskIndex
+        }.first
+        return try TaskListToggle.toggle(in: markdown, atTaskIndex: #require(taskIndex))
+    }
+
+    @Test("Clicking a task flips its own line, not a task-shaped line inside a fenced code block")
+    func clickingATaskFlipsItsOwnLineNotATaskShapedLineInsideAFencedCodeBlock() throws {
+        let backticks = "```\n- [ ] code sample\n```\n\n- [ ] real A\n- [ ] real B"
+        #expect(try toggleRenderedTask("real A", in: backticks)
+            == "```\n- [ ] code sample\n```\n\n- [x] real A\n- [ ] real B")
+        let tildes = "~~~\n- [ ] code sample\n~~~\n\n- [ ] real A\n- [ ] real B"
+        #expect(try toggleRenderedTask("real B", in: tildes)
+            == "~~~\n- [ ] code sample\n~~~\n\n- [ ] real A\n- [x] real B")
+    }
+
+    @Test("Clicking a task flips its own line, not a task-shaped line inside an indented code block")
+    func clickingATaskFlipsItsOwnLineNotATaskShapedLineInsideAnIndentedCodeBlock() throws {
+        let markdown = "Example:\n\n    - [ ] code sample\n\n- [ ] real A"
+        #expect(try toggleRenderedTask("real A", in: markdown)
+            == "Example:\n\n    - [ ] code sample\n\n- [x] real A")
+    }
+
+    @Test("Clicking a task flips its own line, not a task-shaped line inside an HTML comment")
+    func clickingATaskFlipsItsOwnLineNotATaskShapedLineInsideAnHTMLComment() throws {
+        let markdown = "<!--\n- [ ] hidden\n-->\n\n- [ ] real A"
+        #expect(try toggleRenderedTask("real A", in: markdown)
+            == "<!--\n- [ ] hidden\n-->\n\n- [x] real A")
+    }
+
+    @Test("Clicking a task skips task-shaped lines the parser does not read as tasks")
+    func clickingATaskSkipsTaskShapedLinesTheParserDoesNotReadAsTasks() throws {
+        // `- [ ]` with no text and `- [ ]x` (no space after the box) are
+        // not tasks in the preview, so they must not shift the count.
+        let markdown = "- [ ]\n- [ ]x\n- [ ] real A"
+        #expect(try toggleRenderedTask("real A", in: markdown)
+            == "- [ ]\n- [ ]x\n- [x] real A")
+    }
+
+    @Test("Clicking a task whose marker is followed by a tab flips that task")
+    func clickingATaskWhoseMarkerIsFollowedByATabFlipsThatTask() throws {
+        let markdown = "-\t[ ] tabbed\n- [ ] real A"
+        #expect(try toggleRenderedTask("tabbed", in: markdown) == "-\t[x] tabbed\n- [ ] real A")
+        #expect(try toggleRenderedTask("real A", in: markdown) == "-\t[ ] tabbed\n- [x] real A")
+    }
+
+    @Test("A plain list item whose nested list holds a task is not a task itself")
+    func aPlainListItemWhoseNestedListHoldsATaskIsNotATaskItself() throws {
+        let markdown = "- parent\n  - [ ] nested\n- [ ] top"
+        let markers = MarkdownRenderer().blocks(for: markdown, darkAppearance: false).compactMap { block -> String? in
+            guard case let .listItem(_, _, marker, _, _) = block else { return nil }
+            return marker
+        }
+        #expect(markers == ["-", "[ ]", "[ ]"])
+        #expect(try toggleRenderedTask("nested", in: markdown) == "- parent\n  - [x] nested\n- [ ] top")
+        #expect(try toggleRenderedTask("top", in: markdown) == "- parent\n  - [ ] nested\n- [x] top")
+    }
+
     @Test("Renderer assigns a stable task-item index in document order so the preview can wire clicks back to the source line")
     func rendererAssignsAStableTaskItemIndexInDocumentOrderSoThe() {
         // Each `[x]` / `[ ]` item carries its own 0-based index among

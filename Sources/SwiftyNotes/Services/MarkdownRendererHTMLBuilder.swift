@@ -32,6 +32,12 @@ final class HTMLPreviewDocumentBuilder {
 
     private var listItemMetadata: [ListItemMeta] = []
     private var listItemMetadataCursor = 0
+    /// The index the next checkbox `<li>` gets: its 0-based position among
+    /// the parser's task items (``TaskListToggle/taskItemLines(in:)``),
+    /// which is what the preview's checkbox click hands to
+    /// ``TaskListToggle`` so the right `[ ]` ↔ `[x]` flips in the source.
+    /// A task item that renders nothing still takes its index.
+    private var taskCheckboxCursor = 0
     /// Math spans cut out of the source before parsing; the placeholders
     /// survive the HTML pass and are restored by ``restoringMathSpans``.
     private var mathSpans: [MathSpan] = []
@@ -56,43 +62,37 @@ final class HTMLPreviewDocumentBuilder {
         mathSpans = extraction.spans
         listItemMetadata = collectListItemMetadata(from: source)
         listItemMetadataCursor = 0
-        let html = HTMLFormatter.format(source)
+        let document = Document(parsing: source)
+        let sourceTaskCount = TaskListToggle.taskItemLines(in: document).count
+        taskCheckboxCursor = 0
+        let html = HTMLFormatter.format(document)
         let nodes = HTMLSubsetParser().parse(html)
-        let rendered = assigningTaskIndices(
-            in: restoringMathSpans(
-                in: restoringImageMetadata(
-                    in: restoringTaskListMarkers(in: blocks(from: nodes, listDepth: 0), markdown: source),
-                    markdown: source,
-                ),
+        let documentBlocks = blocks(from: nodes, listDepth: 0)
+        // Every checkbox `<li>` took the next task index. If their number
+        // is not the parser's task count, raw HTML brought checkboxes of
+        // its own and the indices no longer name the parser's tasks; a
+        // click would then flip (and save) the wrong line, so none is
+        // offered.
+        let taskIndicesMatchSource = taskCheckboxCursor == sourceTaskCount
+        let restored = restoringMathSpans(
+            in: restoringImageMetadata(
+                in: restoringTaskListMarkers(in: documentBlocks, markdown: source),
+                markdown: source,
             ),
         )
+        let rendered = taskIndicesMatchSource ? restored : restored.map(Self.droppingTaskIndex)
         if rendered.isEmpty, source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return [.paragraph(.plain("Nothing to preview yet.".localized))]
         }
         return rendered
     }
 
-    /// Walks the rendered blocks once and stamps a 0-based
-    /// document-order index onto each task item (`[ ]` / `[x]`).
-    /// The index is what the preview's checkbox click handler hands
-    /// to ``TaskListToggle`` so the right `[ ]` ↔ `[x]` flips in the
-    /// source. Non-task list items keep `taskIndex == nil`.
-    private func assigningTaskIndices(in blocks: [RenderedBlock]) -> [RenderedBlock] {
-        var counter = 0
-        return blocks.map { block in
-            guard case let .listItem(text, depth, marker, loose, _) = block,
-                  marker == "[ ]" || marker == "[x]"
-            else { return block }
-            let stamped = RenderedBlock.listItem(
-                text: text,
-                depth: depth,
-                marker: marker,
-                loose: loose,
-                taskIndex: counter,
-            )
-            counter += 1
-            return stamped
+    /// Turns a task item's checkbox back into a plain, unclickable one.
+    private static func droppingTaskIndex(_ block: RenderedBlock) -> RenderedBlock {
+        guard case let .listItem(text, depth, marker, loose, taskIndex) = block, taskIndex != nil else {
+            return block
         }
+        return .listItem(text: text, depth: depth, marker: marker, loose: loose)
     }
 
     /// Walks the source markdown and emits one ``ListItemMeta`` per
@@ -285,6 +285,11 @@ final class HTMLPreviewDocumentBuilder {
             } else {
                 nil
             }
+            var taskIndex: Int?
+            if checkboxMarker != nil {
+                taskIndex = taskCheckboxCursor
+                taskCheckboxCursor += 1
+            }
 
             let contentNodes = node.children.filter { child in
                 !(child.name == "input" && child.attributes["type"] == "checkbox")
@@ -354,7 +359,7 @@ final class HTMLPreviewDocumentBuilder {
                 plainText: rawText.plainText.trimmingCharacters(in: .whitespacesAndNewlines),
             )
             if !trimmed.plainText.isEmpty {
-                output.append(.listItem(text: trimmed, depth: listDepth, marker: marker, loose: itemIsLoose))
+                output.append(.listItem(text: trimmed, depth: listDepth, marker: marker, loose: itemIsLoose, taskIndex: taskIndex))
             }
             output.append(contentsOf: nestedBlocks)
             ordinal += 1
@@ -967,16 +972,11 @@ final class HTMLPreviewDocumentBuilder {
         return collector.images
     }
 
+    /// The checkbox of a task `<li>`: `HTMLFormatter` writes it as the
+    /// item's own child. A checkbox further down belongs to a nested item,
+    /// which is not what makes this one a task.
     func firstCheckboxNode(in nodes: [HTMLNode]) -> HTMLNode? {
-        for node in nodes {
-            if node.name == "input", node.attributes["type"] == "checkbox" {
-                return node
-            }
-            if let nested = firstCheckboxNode(in: node.children) {
-                return nested
-            }
-        }
-        return nil
+        nodes.first { $0.name == "input" && $0.attributes["type"] == "checkbox" }
     }
 
     func inlineCodeMarkup(_ escapedText: String) -> String {
