@@ -148,11 +148,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # What release-macos.yml ships with: macOS 26 and Xcode 26.4.1
+          # What release-macos.yml ships with: macOS 26 and Xcode 26.5
           # (Swift 6.3). The default Xcode there is 26.2 (Swift 6.2).
-          - name: macOS 26, Xcode 26.4.1
+          - name: macOS 26, Xcode 26.5
             runner: macos-26
-            xcode: /Applications/Xcode_26.4.1.app
+            xcode: /Applications/Xcode_26.5.app
             deployment_target: ""
           # The Xcode 27 image (macOS 27, Swift 6.4), as a compile check
           # only: release builds stay on macOS 26, because Homebrew bottles on

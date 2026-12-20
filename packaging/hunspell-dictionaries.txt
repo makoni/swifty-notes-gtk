@@ -15,7 +15,7 @@ el_GR/el_GR el_GR
 en/en_GB en_GB
 en/en_US en_US
 es/es_ES es_ES
-fr_FR/fr fr_FR
+fr_FR/dictionaries/fr fr_FR
 hu_HU/hu_HU hu_HU
 it_IT/it_IT it_IT
 no/nb_NO nb_NO
@@ -25,4 +25,4 @@ pt_BR/pt_BR pt_BR
 pt_PT/pt_PT pt_PT
 ro/ro_RO ro_RO
 ru_RU/ru_RU ru_RU
-sv_SE/sv_SE sv_SE
+sv_SE/dictionaries/sv_SE sv_SE

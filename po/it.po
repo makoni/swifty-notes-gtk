@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Italian\n"
@@ -1309,6 +1309,30 @@ msgstr "Anteprima Markdown nativa con la struttura del documento per muoversi ne
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Editor completo con la barra di formattazione e il pannello della struttura del documento."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "Questo aggiornamento corregge modifiche che finivano nel punto sbagliato."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "Trova e sostituisci, i nuovi a capo, la formattazione e i collegamenti incollati agiscono nel punto giusto dopo emoji con tonalità della pelle, bandiere e lettere accentate."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "Spuntare un’attività nell’anteprima modifica proprio quell’attività e non un’altra riga, come una di un esempio di codice."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "La struttura salta alla sezione giusta, la comprime e la sposta anche quando un titolo è dentro una citazione o scritto in HTML."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "Trascinare una sezione nella struttura subito dopo aver scritto sposta il testo giusto."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "Un apice inverso isolato non esclude più dal controllo ortografico i paragrafi che lo seguono."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "Un collegamento incollato a inizio riga dopo un apice inverso isolato diventa un collegamento Markdown."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "Il Flatpak e l’AppImage includono dizionari ortografici più recenti per danese, olandese, francese, ungherese, polacco, portoghese, rumeno e svedese."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "Questo aggiornamento corregge un errore che poteva far perdere testo e rifinisce l’anteprima."

@@ -71,6 +71,20 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>This update fixes edits that landed in the wrong place.</p>
+        <ul>
+          <li>Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters.</li>
+          <li>Ticking a task in the preview changes that task instead of another line, such as one in a code sample.</li>
+          <li>The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML.</li>
+          <li>Dragging a section in the outline right after typing moves the right text.</li>
+          <li>A stray backtick no longer hides the paragraphs after it from spell checking.</li>
+          <li>A link pasted at the start of a line after a stray backtick becomes a Markdown link.</li>
+          <li>The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.6.1" date="2026-12-06">
+      <description>
         <p>This update fixes a bug that could lose text, and polishes the preview.</p>
         <ul>
           <li>Saving a note while a section is collapsed in the outline no longer removes that section from the file. This also affected Markdown files opened directly.</li>

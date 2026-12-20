@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Brazilian Portuguese\n"
@@ -1309,6 +1309,30 @@ msgstr "Visualização nativa do Markdown com a estrutura do documento para nave
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Editor completo com a barra de formatação e o painel de estrutura do documento."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "Esta atualização corrige edições que iam parar no lugar errado."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "Localizar e substituir, novas linhas, formatação e links colados funcionam no lugar certo depois de emojis com tom de pele, bandeiras e letras acentuadas."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "Marcar uma tarefa na visualização muda essa tarefa, e não outra linha, como uma de um exemplo de código."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "A estrutura vai até a seção certa, a recolhe e a move quando um título está dentro de uma citação ou escrito em HTML."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "Arrastar uma seção na estrutura logo depois de digitar move o texto certo."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "Uma crase solta não tira mais da verificação ortográfica os parágrafos que vêm depois dela."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "Um link colado no início de uma linha depois de uma crase solta vira um link Markdown."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "O Flatpak e o AppImage trazem dicionários ortográficos mais novos para dinamarquês, holandês, francês, húngaro, polonês, português, romeno e sueco."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "Esta atualização corrige um erro que podia fazer perder texto e aprimora a visualização."
