@@ -44,13 +44,14 @@ modules:
   # extension subsets that Flatpak only fetches based on the user's
   # `flatpak config languages` setting — anyone whose system LANG isn't in
   # that set sees broken symlinks and a near-empty language picker.
-  # Sourcing from LibreOffice/dictionaries (single repo, stable branch).
+  # Sourcing from LibreOffice/dictionaries: the head of a release branch
+  # (libreoffice-26-8-4), the same commit build-appimage.sh pins.
   - name: hunspell-dictionaries
     buildsystem: simple
     sources:
       - type: archive
-        url: https://github.com/LibreOffice/dictionaries/archive/c011d96c90cc9c6c8b6d95ec6d83d11daacce994.tar.gz
-        sha256: cdbc8d6d79425b2749f7eee077c107ef96fb23c44e4f0ca450897f0a4402581a
+        url: https://github.com/LibreOffice/dictionaries/archive/d1352aa66abd95f2b4c86834d95afa2c55b07a09.tar.gz
+        sha256: 407255b874e91065ff7db44ef4a070f52da68cf6a34ac8688256f8c56aed13c4
     build-commands:
       - mkdir -p /app/share/hunspell
       # English (US, GB)
@@ -60,8 +61,8 @@ modules:
       - install -m644 de/de_DE_frami.aff /app/share/hunspell/de_DE.aff
       - install -m644 de/de_DE_frami.dic /app/share/hunspell/de_DE.dic
       # French (fr_FR) — upstream stem is just "fr", rename
-      - install -m644 fr_FR/fr.aff /app/share/hunspell/fr_FR.aff
-      - install -m644 fr_FR/fr.dic /app/share/hunspell/fr_FR.dic
+      - install -m644 fr_FR/dictionaries/fr.aff /app/share/hunspell/fr_FR.aff
+      - install -m644 fr_FR/dictionaries/fr.dic /app/share/hunspell/fr_FR.dic
       # Spanish (es_ES) — every LATAM variant resolves to es_ES rules
       - install -m644 es/es_ES.aff es/es_ES.dic /app/share/hunspell/
       # Italian
@@ -75,8 +76,8 @@ modules:
       - install -m644 nl_NL/nl_NL.aff nl_NL/nl_NL.dic /app/share/hunspell/
       # Polish
       - install -m644 pl_PL/pl_PL.aff pl_PL/pl_PL.dic /app/share/hunspell/
-      # Swedish
-      - install -m644 sv_SE/sv_SE.aff sv_SE/sv_SE.dic /app/share/hunspell/
+      # Swedish — under dictionaries/, as French is
+      - install -m644 sv_SE/dictionaries/sv_SE.aff sv_SE/dictionaries/sv_SE.dic /app/share/hunspell/
       # Czech
       - install -m644 cs_CZ/cs_CZ.aff cs_CZ/cs_CZ.dic /app/share/hunspell/
       # Hungarian
@@ -96,14 +97,17 @@ modules:
       # Bundle each language's upstream COPYING/README/license file under the
       # app's licenses dir so Flathub's redistribution rules are met. Some
       # dirs use README*, some Copyright*, so glob and skip dirs without one.
+      # French keeps its READMEs next to the dictionary in dictionaries/.
       - mkdir -p /app/share/licenses/me.spaceinbox.swiftynotes/hunspell-dictionaries
       - |
         for src in en de fr_FR es it_IT pt_BR pt_PT ru_RU nl_NL pl_PL sv_SE \
                    cs_CZ hu_HU el_GR ro ar da_DK no bg_BG; do
           dest="/app/share/licenses/me.spaceinbox.swiftynotes/hunspell-dictionaries/${src}"
           mkdir -p "${dest}"
-          for f in "${src}"/Copyright* "${src}"/COPYING* "${src}"/README* "${src}"/LICENSE* "${src}"/license*; do
-            if [ -f "${f}" ]; then install -m644 "${f}" "${dest}/$(basename "${f}")"; fi
+          for dir in "${src}" "${src}/dictionaries"; do
+            for f in "${dir}"/Copyright* "${dir}"/COPYING* "${dir}"/README* "${dir}"/LICENSE* "${dir}"/license*; do
+              if [ -f "${f}" ]; then install -m644 "${f}" "${dest}/$(basename "${f}")"; fi
+            done
           done
         done
 

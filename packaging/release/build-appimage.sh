@@ -56,7 +56,7 @@ APPIMAGE_RUNTIME_SHA256_aarch64="9a72a744d221576c9347ec074243acc5c3c7568896b1271
 # LibreOffice/dictionaries at the same commit the Flatpak manifest pins, and
 # the same language list, so the two packages offer the same spell-check
 # languages rather than quietly diverging.
-DICTIONARIES_COMMIT="c011d96c90cc9c6c8b6d95ec6d83d11daacce994"
+DICTIONARIES_COMMIT="d1352aa66abd95f2b4c86834d95afa2c55b07a09"
 
 install_root=""
 version=""

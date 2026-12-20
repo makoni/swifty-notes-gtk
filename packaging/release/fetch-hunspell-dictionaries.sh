@@ -10,7 +10,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 LIST="$REPO_ROOT/packaging/hunspell-dictionaries.txt"
-ARCHIVE_SHA256="cdbc8d6d79425b2749f7eee077c107ef96fb23c44e4f0ca450897f0a4402581a"
+ARCHIVE_SHA256="407255b874e91065ff7db44ef4a070f52da68cf6a34ac8688256f8c56aed13c4"
 
 commit=""
 cache=""
@@ -76,9 +76,10 @@ while read -r source target; do
         language_dir="$extracted/${source%%/*}"
         mkdir -p "$licenses_dest/${source%%/*}"
         # Upstream is inconsistent: some languages ship COPYING, some README,
-        # some Copyright. Take whatever is there and do not fail when a
-        # language ships none.
-        find "$language_dir" -maxdepth 1 -type f \
+        # some Copyright, and French keeps them next to the dictionary in a
+        # dictionaries/ subdirectory. Look in the language's directory and in
+        # the dictionary's own, and do not fail when a language ships none.
+        find "$language_dir" "$(dirname "$extracted/$source")" -maxdepth 1 -type f \
             \( -iname 'COPYING*' -o -iname 'README*' -o -iname 'Copyright*' -o -iname 'LICENSE*' \) \
             -exec install -m644 {} "$licenses_dest/${source%%/*}/" \; 2> /dev/null || true
     fi
