@@ -4,13 +4,9 @@ import Foundation
 @MainActor
 extension MarkdownEditor {
     func applyFormatting(_ action: MarkdownFormattingAction) {
-        let selection = selectedRange()
-        let edit = MarkdownFormatting.edit(
-            for: action,
-            in: buffer.text,
-            selection: selection,
-        )
-        apply(edit)
+        Self.performEdit(buffer: buffer) { text, selection in
+            MarkdownFormatting.edit(for: action, in: text, selection: selection)
+        }
         focus()
     }
 
@@ -25,15 +21,9 @@ extension MarkdownEditor {
     /// `view` — can capture just the buffer rather than the whole `MarkdownEditor` struct. It reuses the
     /// same undo-grouped edit + caret placement as the formatting actions (one undo step, same caret).
     static func handleReturn(buffer: SourceBuffer, softBreak: Bool) -> Bool {
-        guard let edit = MarkdownListContinuation.edit(
-            in: buffer.text,
-            selection: buffer.selectedRange,
-            softBreak: softBreak,
-        ) else {
-            return false
+        performEdit(buffer: buffer) { text, selection in
+            MarkdownListContinuation.edit(in: text, selection: selection, softBreak: softBreak)
         }
-        applyEdit(buffer: buffer, edit: edit)
-        return true
     }
 
     /// What the editor's Return-key controller does with a key press. `inputMethodConsumes` is asked first and only
@@ -75,42 +65,58 @@ extension MarkdownEditor {
     /// scaffold lands on its own fresh line.
     func insertTable(rows: Int, cols: Int, alignments: [MarkdownTableAlignment] = []) {
         guard rows > 0, cols > 0 else { return }
-        let insertion = MarkdownTableScaffold.insertion(
-            into: buffer.text,
-            at: selectedRange().lowerBound,
-            rows: rows,
-            cols: cols,
-            alignments: alignments,
-        )
-        apply(
-            MarkdownFormattingEdit(
+        Self.performEdit(buffer: buffer) { text, selection in
+            let insertion = MarkdownTableScaffold.insertion(
+                into: text,
+                at: selection.lowerBound,
+                rows: rows,
+                cols: cols,
+                alignments: alignments,
+            )
+            return MarkdownFormattingEdit(
                 replacementRange: insertion.replacementRange,
                 replacementText: insertion.replacementText,
                 selectedRange: insertion.selectedRange,
-            ),
-        )
+            )
+        }
         focus()
     }
 
+    /// Selects `range`, in GtkTextBuffer offsets (Unicode scalars).
     func select(range: Range<Int>) {
         Self.select(buffer: buffer, range: range)
     }
 
+    /// The selection in GtkTextBuffer offsets (Unicode scalars).
     func selectedRange() -> Range<Int> {
         buffer.selectedRange
     }
 
-    private func apply(_ edit: MarkdownFormattingEdit) {
-        Self.applyEdit(buffer: buffer, edit: edit)
-    }
+    /// Runs a text transform against the buffer as one undo step.
+    ///
+    /// GtkTextBuffer offsets count Unicode scalars while the transforms
+    /// (`MarkdownFormatting`, `MarkdownListContinuation`,
+    /// `MarkdownTableScaffold`) count Characters — 👍🏽 is one Character
+    /// but two scalars. This is the one place the units are converted:
+    /// the selection on the way in, the edit's ranges on the way out.
+    /// Returns false, leaving the buffer alone, when `transform` does.
+    @discardableResult
+    private static func performEdit(
+        buffer: SourceBuffer,
+        _ transform: (_ text: String, _ selection: Range<Int>) -> MarkdownFormattingEdit?,
+    ) -> Bool {
+        let text = buffer.text
+        let selection = text.characterRange(forTextBufferRange: buffer.selectedRange)
+        guard let edit = transform(text, selection) else { return false }
 
-    private static func applyEdit(buffer: SourceBuffer, edit: MarkdownFormattingEdit) {
-        let normalizedRange = normalize(range: edit.replacementRange, in: buffer)
+        let replacementRange = text.textBufferRange(forCharacterRange: edit.replacementRange)
         buffer.beginUserAction()
-        buffer.delete(range: normalizedRange)
-        buffer.insert(edit.replacementText, at: normalizedRange.lowerBound)
+        buffer.delete(range: replacementRange)
+        buffer.insert(edit.replacementText, at: replacementRange.lowerBound)
         buffer.endUserAction()
-        select(buffer: buffer, range: edit.selectedRange)
+        // `selectedRange` counts Characters of the edited text.
+        select(buffer: buffer, range: buffer.text.textBufferRange(forCharacterRange: edit.selectedRange))
+        return true
     }
 
     private static func select(buffer: SourceBuffer, range: Range<Int>) {
@@ -128,7 +134,9 @@ extension MarkdownEditor {
         return lower ..< upper
     }
 
+    /// Clamps a GtkTextBuffer offset to the buffer, whose length
+    /// `charCount` reports in Unicode scalars.
     private static func normalize(offset: Int, in buffer: SourceBuffer) -> Int {
-        max(0, min(offset, buffer.text.count))
+        max(0, min(offset, buffer.charCount))
     }
 }

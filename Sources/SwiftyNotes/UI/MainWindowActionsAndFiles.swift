@@ -321,24 +321,21 @@ extension MainWindow {
     /// Substring of the editor buffer up to the start of the current
     /// selection (or the cursor when there is no selection). Used to
     /// give ``MarkdownLinkPaste/isInCodeContext(textBefore:)`` enough
-    /// context to spot fenced/inline code spans.
+    /// context to spot fenced/inline code spans. The selection counts
+    /// Unicode scalars (GtkTextIter offsets), not Characters.
     func textBeforeCursor() -> String {
-        let offset = editor.buffer.selectedRange.lowerBound
         let fullText = editor.buffer.text
-        guard offset > 0 else { return "" }
-        let clamped = min(offset, fullText.count)
-        return String(fullText.prefix(clamped))
+        let cursor = fullText.index(atTextBufferOffset: editor.buffer.selectedRange.lowerBound)
+        return String(fullText.unicodeScalars[..<cursor])
     }
 
     func selectedTextInBuffer() -> String {
         let range = editor.buffer.selectedRange
         guard !range.isEmpty else { return "" }
         let fullText = editor.buffer.text
-        let clampedUpper = min(range.upperBound, fullText.count)
-        let clampedLower = min(range.lowerBound, clampedUpper)
-        let lower = fullText.index(fullText.startIndex, offsetBy: clampedLower)
-        let upper = fullText.index(fullText.startIndex, offsetBy: clampedUpper)
-        return String(fullText[lower..<upper])
+        let lower = fullText.index(atTextBufferOffset: range.lowerBound)
+        let upper = fullText.index(atTextBufferOffset: range.upperBound)
+        return String(fullText.unicodeScalars[lower ..< upper])
     }
 
     func handleClipboardTextPaste(

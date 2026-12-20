@@ -502,6 +502,73 @@ struct MainWindowCoreTests {
         #expect(window.debugEditorText == "Prefix: just some words")
     }
 
+    // GTK reports the selection in Unicode scalars; 👍🏽 is one Character
+    // but two scalars. These read the paste context the way the
+    // paste-clipboard handler does and select the way GTK would.
+
+    @Test("Main window paste URL wraps the selection GTK reports after an emoji") @MainActor
+    func mainWindowPasteURLWrapsTheGTKSelectionAfterAnEmoji() throws {
+        let (window, temp) = try makeLinkPasteWindow(id: "paste-url-emoji-selection")
+        defer { try? FileManager.default.removeItem(at: temp) }
+
+        window.debugSetEditorText("👍🏽 hello world")
+        window.debugSelectEditorRange(9 ..< 14) // "world"
+
+        #expect(window.selectedTextInBuffer() == "world")
+        #expect(window.textBeforeCursor() == "👍🏽 hello ")
+
+        window.handleClipboardTextPaste(
+            clipboardText: "https://example.com",
+            selectedText: window.selectedTextInBuffer(),
+            textBefore: window.textBeforeCursor(),
+        )
+
+        #expect(window.debugEditorText == "👍🏽 hello [world](https://example.com)")
+    }
+
+    @Test("Main window paste URL inside inline code after an emoji keeps URL raw") @MainActor
+    func mainWindowPasteURLInsideInlineCodeAfterAnEmojiKeepsURLRaw() throws {
+        let (window, temp) = try makeLinkPasteWindow(id: "paste-url-emoji-inline-code")
+        defer { try? FileManager.default.removeItem(at: temp) }
+
+        window.debugSetEditorText("👍🏽 `x` y")
+        // Scalars: 👍, 🏽, " ", "`", "x" — the caret before the closing tick is 5.
+        window.debugSelectEditorRange(5 ..< 5)
+
+        #expect(window.textBeforeCursor() == "👍🏽 `x")
+
+        window.handleClipboardTextPaste(
+            clipboardText: "https://example.com",
+            selectedText: window.selectedTextInBuffer(),
+            textBefore: window.textBeforeCursor(),
+        )
+
+        #expect(window.debugEditorText == "👍🏽 `xhttps://example.com` y")
+    }
+
+    @MainActor
+    private func makeLinkPasteWindow(id: String) throws -> (MainWindow, URL) {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let repository = NotesRepository(notesDirectory: temp)
+        _ = try repository.createNote(initialContent: "")
+
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.\(id)")
+        try app.register()
+
+        let window = MainWindow(
+            application: app,
+            state: AppState(),
+            stateStore: WorkspaceStateStore(
+                stateFileURL: temp.appendingPathComponent("workspace.json", isDirectory: false),
+            ),
+            repository: repository,
+            renderer: MarkdownRenderer(),
+            autosave: AutosaveCoordinator(),
+        )
+        window.debugLoadInitialNotes()
+        return (window, temp)
+    }
+
     @Test("Main window paste URL inside code block keeps URL raw") @MainActor
     func mainWindowPasteURLInsideCodeBlockKeepsURLRaw() throws {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

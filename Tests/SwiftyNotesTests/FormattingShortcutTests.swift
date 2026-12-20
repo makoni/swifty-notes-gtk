@@ -159,7 +159,71 @@ extension MarkdownFormattingTests {
             #expect(window.debugEditorText == "Hello world")
         }
 
+        // GTK reports the selection in Unicode scalars; the formatting
+        // transforms count Characters. 👍🏽 is one Character but two
+        // scalars, so these select the way GTK would.
+
+        @Test("Bold wraps the selection GTK reports after an emoji") @MainActor
+        func boldWrapsTheGTKSelectionAfterAnEmoji() throws {
+            let (window, temp) = try makeFormattingShortcutMainWindow(id: "formattingshortcut.emojibold")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            window.debugSetEditorText("👍🏽 hello world")
+            window.debugSelectEditorRange(9 ..< 14) // "world"
+            window.performFormattingShortcut(.bold)
+
+            #expect(window.debugEditorText == "👍🏽 hello **world**")
+            #expect(selectedEditorText(window.debugEditorText, window.debugEditorSelectionRange) == "**world**")
+        }
+
+        @Test("Italic wraps the selection GTK reports after two emoji") @MainActor
+        func italicWrapsTheGTKSelectionAfterTwoEmoji() throws {
+            let (window, temp) = try makeFormattingShortcutMainWindow(id: "formattingshortcut.emojiitalic")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            window.debugSetEditorText("👍🏽👍🏽 hi")
+            window.debugSelectEditorRange(5 ..< 7) // "hi"
+            window.performFormattingShortcut(.italic)
+
+            #expect(window.debugEditorText == "👍🏽👍🏽 *hi*")
+            #expect(selectedEditorText(window.debugEditorText, window.debugEditorSelectionRange) == "*hi*")
+        }
+
+        @Test("Bold wraps the selection GTK reports after an emoji in a standalone document window") @MainActor
+        func boldWrapsTheGTKSelectionAfterAnEmojiInAStandaloneDocumentWindow() throws {
+            let (window, temp) = try makeFormattingShortcutExternalWindow(id: "formattingshortcut.emojiexternal")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            window.debugSetEditorText("👍🏽 hello world")
+            window.debugSelectEditorRange(9 ..< 14)
+            window.performFormattingShortcut(.bold)
+
+            #expect(window.debugEditorText == "👍🏽 hello **world**")
+        }
+
+        @Test("A table inserted after an emoji lands after the whole emoji") @MainActor
+        func aTableInsertedAfterAnEmojiLandsAfterTheWholeEmoji() throws {
+            let (window, temp) = try makeFormattingShortcutMainWindow(id: "formattingshortcut.emojitable")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            let text = "a 👍🏽"
+            window.debugSetEditorText(text)
+            let end = text.unicodeScalars.count // 4
+            window.debugSelectEditorRange(end ..< end)
+            window.editor.insertTable(rows: 1, cols: 2)
+
+            let scaffold = try #require(MarkdownTableScaffold.generate(rows: 1, cols: 2))
+            #expect(window.debugEditorText == "a 👍🏽\n" + scaffold + "\n\n")
+            #expect(selectedEditorText(window.debugEditorText, window.debugEditorSelectionRange) == "Column 1")
+        }
+
         // MARK: - Helpers
+
+        /// The text a GTK selection (Unicode-scalar offsets) covers.
+        @MainActor
+        private func selectedEditorText(_ text: String, _ range: Range<Int>) -> String? {
+            FindReplaceCoordinator.substring(of: text, scalarOffsets: range)
+        }
 
         @MainActor
         private func makeFormattingShortcutMainWindow(id: String) throws -> (MainWindow, URL) {

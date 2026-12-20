@@ -108,6 +108,54 @@
             #expect(window.debugEditorCaret == 8)
         }
 
+        // The caret GTK reports counts Unicode scalars; the continuation
+        // transform counts Characters. 👍🏽 is one Character but two scalars,
+        // so these place the caret the way GTK would and expect the split
+        // to land where the user put it.
+
+        @Test("Return splits a list item after an emoji at the caret GTK reports") @MainActor
+        func returnSplitsAListItemAfterAnEmojiAtTheGTKCaret() throws {
+            let (window, temp) = try makeListContinuationMainWindow(id: "listcontinuation.emojisplit")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            window.debugSetEditorText("- 👍🏽b")
+            // Scalars: "-", " ", "👍", "🏽" — the caret before "b" is 4.
+            window.debugSelectEditorRange(4 ..< 4)
+
+            #expect(window.debugPressReturn() == true)
+            #expect(window.debugEditorText == "- 👍🏽\n- b")
+            // "- 👍🏽\n- " is 7 scalars.
+            #expect(window.debugEditorCaret == 7)
+        }
+
+        @Test("Return at the end of a list item with emoji continues the list") @MainActor
+        func returnAtTheEndOfAListItemWithEmojiContinuesTheList() throws {
+            let (window, temp) = try makeListContinuationMainWindow(id: "listcontinuation.emojiend")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            let text = "- 👍🏽👍🏽 x"
+            window.debugSetEditorText(text)
+            let end = text.unicodeScalars.count
+            window.debugSelectEditorRange(end ..< end)
+
+            #expect(window.debugPressReturn() == true)
+            #expect(window.debugEditorText == "- 👍🏽👍🏽 x\n- ")
+            #expect(window.debugEditorCaret == end + 3)
+        }
+
+        @Test("Return splits a list item after an emoji in a standalone document window") @MainActor
+        func returnSplitsAListItemAfterAnEmojiInAStandaloneDocumentWindow() throws {
+            let (window, temp) = try makeListContinuationExternalWindow(id: "listcontinuation.emojiexternal")
+            defer { try? FileManager.default.removeItem(at: temp) }
+
+            window.debugSetEditorText("- 👍🏽b")
+            window.debugSelectEditorRange(4 ..< 4)
+
+            #expect(window.debugPressReturn() == true)
+            #expect(window.debugEditorText == "- 👍🏽\n- b")
+            #expect(window.debugEditorCaret == 7)
+        }
+
         // MARK: - handleReturnKey (the controller's decision, no key event)
 
         // `handleReturnKey` is the pure decision the capture-phase controller
