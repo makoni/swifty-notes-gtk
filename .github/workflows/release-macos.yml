@@ -80,10 +80,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      # Match what ci.yml + local dev use. Xcode 26.4.1 ships Swift
+      # Match what ci.yml + local dev use. Xcode 26.5 ships Swift
       # 6.3, the toolchain Package.swift's swift-tools-version pins.
-      - name: Select Xcode 26.4.1
-        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+      - name: Select Xcode 26.5
+        run: sudo xcode-select -s /Applications/Xcode_26.5.app
 
       - name: Install GTK + libspelling stack + dylibbundler via Homebrew
         # `adwaita-icon-theme` is NOT pulled in transitively by

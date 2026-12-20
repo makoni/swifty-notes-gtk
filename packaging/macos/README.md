@@ -29,7 +29,7 @@ Pulls `gtk4`, `glib`, `cairo`, `pango`, `gdk-pixbuf`, `harfbuzz`,
 Apple Silicon assumed. For Intel, replace `/opt/homebrew` with
 `/usr/local` in `Project.xcconfig` and `Info.plist`.
 
-Xcode 26.4.1 (Swift 6.3) recommended — matches the SwiftPM
+Xcode 26.5 (Swift 6.3) recommended — matches the SwiftPM
 `swift-tools-version: 6.0` floor in the parent `Package.swift` plus
 the `MACOSX_DEPLOYMENT_TARGET = 13.0` in `Project.xcconfig`.
 
