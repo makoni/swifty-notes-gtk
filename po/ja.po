@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Japanese\n"
@@ -1298,6 +1298,30 @@ msgstr "長いノートを行き来するためのドキュメントアウトラ
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "書式ツールバーとドキュメントアウトラインのパネルを備えたエディター全体。"
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "このアップデートでは、編集が間違った場所に入ってしまう問題を修正しました。"
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "肌の色付きの絵文字、国旗、アクセント付きの文字の後でも、検索と置換、改行、書式設定、リンクの貼り付けが正しい位置で働くようになりました。"
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "プレビューでタスクにチェックを入れると、コード例の行など別の行ではなく、そのタスクが変更されるようになりました。"
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "見出しが引用の中にある場合や HTML で書かれている場合でも、アウトラインは正しいセクションへの移動、折りたたみ、並べ替えを行います。"
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "入力直後にアウトラインでセクションをドラッグしても、正しいテキストが移動します。"
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "対になっていないバッククォートがあっても、その後の段落がスペルチェックの対象から外れなくなりました。"
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "対になっていないバッククォートの後、行頭に貼り付けたリンクが Markdown のリンクになります。"
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "Flatpak と AppImage のスペルチェック辞書を、デンマーク語、オランダ語、フランス語、ハンガリー語、ポーランド語、ポルトガル語、ルーマニア語、スウェーデン語について更新しました。"
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "このアップデートでは、テキストが失われることがある不具合を修正し、プレビューを改善しました。"

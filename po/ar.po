@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Arabic\n"
@@ -1353,6 +1353,30 @@ msgstr "معاينة ماركداون أصيلة مع مخطط المستند ل
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "محرر كامل مع شريط التنسيق ولوحة مخطط المستند."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "يصلح هذا التحديث تعديلات كانت تقع في غير موضعها."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "يعمل البحث والاستبدال والأسطر الجديدة والتنسيق والروابط الملصقة في الموضع الصحيح بعد رموز الإيموجي ذات لون البشرة والأعلام والحروف المزوّدة بعلامات."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "تحديد مهمة في المعاينة يغيّر تلك المهمة نفسها لا سطرًا آخر، كسطر في مثال شفرة."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "ينتقل المخطط إلى القسم الصحيح ويطويه وينقله حتى عندما يكون العنوان داخل اقتباس أو مكتوبًا بلغة HTML."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "سحب قسم في المخطط مباشرةً بعد الكتابة ينقل النص الصحيح."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "لم تعد علامة الاقتباس المائلة (`) المنفردة تستثني الفقرات التي تليها من التدقيق الإملائي."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "يصبح الرابط الملصق في بداية سطر بعد علامة اقتباس مائلة (`) منفردة رابط ماركداون."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "يأتي Flatpak وAppImage بقواميس تدقيق إملائي أحدث للدنماركية والهولندية والفرنسية والمجرية والبولندية والبرتغالية والرومانية والسويدية."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "يصلح هذا التحديث خطأً قد يؤدي إلى فقدان النص، ويحسّن المعاينة."

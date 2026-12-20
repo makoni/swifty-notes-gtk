@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Korean\n"
@@ -1298,6 +1298,30 @@ msgstr "긴 노트를 오갈 수 있는 문서 개요를 갖춘 네이티브 마
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "서식 도구 모음과 문서 개요 패널을 갖춘 전체 편집기입니다."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "이번 업데이트는 편집이 엉뚱한 곳에 적용되던 문제를 고쳤습니다."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "피부색이 있는 이모지, 국기, 악센트가 붙은 글자 뒤에서도 찾아 바꾸기, 줄 바꿈, 서식, 붙여 넣은 링크가 올바른 위치에 적용됩니다."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "미리 보기에서 할 일을 체크하면 코드 예제의 줄 같은 다른 줄이 아니라 그 할 일이 바뀝니다."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "제목이 인용문 안에 있거나 HTML로 작성되어 있어도 개요가 올바른 섹션으로 이동하고, 접고, 옮깁니다."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "입력 직후 개요에서 섹션을 끌어도 올바른 텍스트가 옮겨집니다."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "짝이 없는 백틱이 더 이상 그 뒤의 단락을 맞춤법 검사에서 빼지 않습니다."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "짝이 없는 백틱 뒤, 줄의 맨 앞에 붙여 넣은 링크도 마크다운 링크가 됩니다."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "Flatpak과 AppImage에 덴마크어, 네덜란드어, 프랑스어, 헝가리어, 폴란드어, 포르투갈어, 루마니아어, 스웨덴어용 최신 맞춤법 사전이 들어갑니다."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "이번 업데이트는 텍스트가 사라질 수 있던 버그를 고치고 미리 보기를 다듬었습니다."

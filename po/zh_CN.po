@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Simplified Chinese\n"
@@ -1298,6 +1298,30 @@ msgstr "带文档大纲的原生 Markdown 预览，便于浏览长笔记。"
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "带格式工具栏和文档大纲面板的完整编辑器。"
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "本次更新修复了编辑落在错误位置的问题。"
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "在带肤色的表情符号、旗帜和带重音的字母之后，查找和替换、换行、格式设置以及粘贴的链接都会作用在正确的位置。"
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "在预览中勾选任务会更改该任务，而不是另一行（例如代码示例中的一行）。"
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "即使标题位于引用中或以 HTML 编写，大纲也会跳转到、折叠并移动正确的章节。"
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "输入后立即在大纲中拖动章节，会移动正确的文本。"
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "单独的反引号不会再让其后的段落跳过拼写检查。"
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "在单独的反引号之后，粘贴到行首的链接会变成 Markdown 链接。"
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "Flatpak 和 AppImage 附带了更新的拼写检查词典，涵盖丹麦语、荷兰语、法语、匈牙利语、波兰语、葡萄牙语、罗马尼亚语和瑞典语。"
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "本次更新修复了一个可能导致文本丢失的问题，并改进了预览。"

@@ -496,7 +496,7 @@ final class MainWindowActionsXCTests: XCTestCase {
         XCTAssertTrue(window.debugHasAboutDialog)
         XCTAssertTrue(window.debugAboutDialogSnapshot == .init(
             applicationName: "Swifty Notes",
-            version: "1.6.1",
+            version: "1.6.2",
             developerName: "Sergey Armodin",
             copyright: "© 2026 Sergey Armodin",
             website: "https://github.com/makoni/swifty-notes-gtk",

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Hebrew\n"
@@ -1309,6 +1309,30 @@ msgstr "תצוגה מקדימה מקורית של Markdown עם מתאר המס�
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "עורך מלא עם סרגל העיצוב ולוח מתאר המסמך."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "עדכון זה מתקן עריכות שנחתו במקום הלא נכון."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "חיפוש והחלפה, שורות חדשות, עיצוב וקישורים מודבקים פועלים במקום הנכון אחרי אמוג׳י עם גוון עור, דגלים ואותיות עם סימנים דיאקריטיים."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "סימון משימה בתצוגה המקדימה משנה את המשימה הזו ולא שורה אחרת, כמו שורה בדוגמת קוד."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "המתאר קופץ למקטע הנכון, מכווץ ומזיז אותו גם כשכותרת נמצאת בתוך ציטוט או כתובה ב־HTML."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "גרירת מקטע במתאר מיד אחרי הקלדה מזיזה את הטקסט הנכון."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "גרש הפוך (`) בודד כבר לא מוציא את הפסקאות שאחריו מבדיקת האיות."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "קישור שמודבק בתחילת שורה אחרי גרש הפוך (`) בודד הופך לקישור Markdown."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "ה־Flatpak וה־AppImage כוללים מילוני בדיקת איות חדשים יותר לדנית, הולנדית, צרפתית, הונגרית, פולנית, פורטוגזית, רומנית ושוודית."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "עדכון זה מתקן באג שעלול היה לגרום לאובדן טקסט, ומשפר את התצוגה המקדימה."

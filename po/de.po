@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-05 14:31+0700\n"
+"POT-Creation-Date: 2026-12-20 23:49+0700\n"
 "PO-Revision-Date: 2026-09-04 16:30+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: German\n"
@@ -1309,6 +1309,30 @@ msgstr "Native Markdown-Vorschau mit Dokumentgliederung für lange Notizen."
 
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Vollständiger Editor mit Formatierungsleiste und Gliederungsbereich."
+
+msgid "This update fixes edits that landed in the wrong place."
+msgstr "Dieses Update behebt Bearbeitungen, die an der falschen Stelle landeten."
+
+msgid "Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters."
+msgstr "Suchen und Ersetzen, neue Zeilen, Formatierungen und eingefügte Links wirken nach Emojis mit Hautfarbe, Flaggen und Buchstaben mit Akzent an der richtigen Stelle."
+
+msgid "Ticking a task in the preview changes that task instead of another line, such as one in a code sample."
+msgstr "Das Abhaken einer Aufgabe in der Vorschau ändert genau diese Aufgabe statt einer anderen Zeile, etwa einer in einem Codebeispiel."
+
+msgid "The outline jumps to, folds and moves the right section when a heading is inside a quote or written in HTML."
+msgstr "Die Gliederung springt zum richtigen Abschnitt, klappt ihn ein und verschiebt ihn, auch wenn eine Überschrift in einem Zitat steht oder in HTML geschrieben ist."
+
+msgid "Dragging a section in the outline right after typing moves the right text."
+msgstr "Wird ein Abschnitt in der Gliederung direkt nach dem Tippen gezogen, verschiebt das den richtigen Text."
+
+msgid "A stray backtick no longer hides the paragraphs after it from spell checking."
+msgstr "Ein einzelner Backtick schließt die Absätze danach nicht mehr von der Rechtschreibprüfung aus."
+
+msgid "A link pasted at the start of a line after a stray backtick becomes a Markdown link."
+msgstr "Ein Link, der nach einem einzelnen Backtick am Zeilenanfang eingefügt wird, wird zu einem Markdown-Link."
+
+msgid "The Flatpak and the AppImage come with newer spell-check dictionaries for Danish, Dutch, French, Hungarian, Polish, Portuguese, Romanian and Swedish."
+msgstr "Flatpak und AppImage bringen neuere Wörterbücher für die Rechtschreibprüfung auf Dänisch, Niederländisch, Französisch, Ungarisch, Polnisch, Portugiesisch, Rumänisch und Schwedisch mit."
 
 msgid "This update fixes a bug that could lose text, and polishes the preview."
 msgstr "Dieses Update behebt einen Fehler, durch den Text verloren gehen konnte, und verbessert die Vorschau."
