@@ -321,12 +321,19 @@ fn parse_formula(tex: &str, display: bool, font_px: f64) -> Result<Formula, Stri
         return Err(format!("formula needs about {} KiB, more than {} KiB", cost / 1024, MAX_FORMULA_BYTES / 1024));
     }
     let limit = LIVE_BYTES_LIMIT.load(Ordering::Relaxed);
-    if LIVE_BYTES
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |live| live.checked_add(cost).filter(|total| *total <= limit))
-        .is_err()
-    {
-        set_last_error_transient(true);
-        return Err("formula memory limit reached".to_string());
+    // A compare-exchange loop rather than fetch_update: newer Rust (the
+    // Flatpak SDK's) deprecates that name in favour of try_update, which is
+    // newer than this crate's rust-version.
+    let mut live = LIVE_BYTES.load(Ordering::Relaxed);
+    loop {
+        let Some(total) = live.checked_add(cost).filter(|total| *total <= limit) else {
+            set_last_error_transient(true);
+            return Err("formula memory limit reached".to_string());
+        };
+        match LIVE_BYTES.compare_exchange_weak(live, total, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => break,
+            Err(actual) => live = actual,
+        }
     }
     Ok(Formula {
         list: Mutex::new((DEFAULT_COLOR_STAND_IN, list)),
