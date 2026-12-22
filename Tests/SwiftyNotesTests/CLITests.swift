@@ -250,6 +250,23 @@ struct CLITests {
         #expect(summaries.isEmpty)
     }
 
+    @Test("Cli folders rm asks for yes however the folder's path is spelled", arguments: ["Work//Sub", "/Work/Sub/", "Work/Sub//"])
+    func cliFoldersRmAsksForYesHoweverThePathIsSpelled(path: String) throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let repository = NotesRepository(notesDirectory: temp)
+        try repository.createFolder(at: "Work/Sub")
+        let note = try repository.createNote(initialContent: "# Note", in: "Work/Sub")
+
+        let result = try #require(NotesCLI.runIfRequested(arguments: [
+            "cli", "folders", "rm", path, "--notes-dir", temp.path(percentEncoded: false),
+        ]))
+
+        #expect(result.exitCode != 0)
+        #expect(result.stderr.contains("--yes"))
+        #expect(try repository.loadNotes().map(\.id) == [note.id])
+    }
+
     @Test("Cli folders rm allows deleting an empty folder without yes")
     func cliFoldersRmAllowsDeletingAnEmptyFolderWithoutYes() throws {
         let temp = temporaryDirectory()

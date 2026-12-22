@@ -372,4 +372,46 @@ struct NotesRepositoryFolderTests {
             try repository.renameFolder(at: "Source", to: "evil/name")
         }
     }
+
+    @Test("Deleting, renaming and moving refuse paths that are not folders of the library", arguments: [
+        "..", ".", ".trash", "Work/..", "Work/../..", "link", "NOTE",
+    ])
+    func folderOperationsRefusePathsThatAreNotFolders(path: String) throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let directory = parent.appendingPathComponent("notes", isDirectory: true)
+        let outside = parent.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try "keep".write(to: outside.appendingPathComponent("file.txt"), atomically: true, encoding: .utf8)
+        let repository = NotesRepository(notesDirectory: directory)
+        try repository.createFolder(at: "Work")
+        let note = try repository.createNote(initialContent: "# Note")
+        try repository.moveToTrash(note: try repository.createNote(initialContent: "# Trashed"))
+        try FileManager.default.createSymbolicLink(
+            at: directory.appendingPathComponent("link", isDirectory: false),
+            withDestinationURL: outside,
+        )
+        let path = path == "NOTE" ? note.stableID : path
+
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.deleteFolderRecursively(at: path) }
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.renameFolder(at: path, to: "Other") }
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.moveFolder(at: path, to: "Work") }
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.moveFolder(at: "Work", to: path) }
+
+        #expect(try repository.loadNotes().map(\.id) == [note.id])
+        #expect(try repository.trashedNotes().count == 1)
+        #expect(try repository.listFolders() == ["Work"])
+        #expect(FileManager.default.fileExists(atPath: outside.appendingPathComponent("file.txt").path))
+    }
+
+    @Test("Folder names with a leading dot are rejected, because hidden folders are not listed")
+    func folderNamesWithALeadingDotAreRejected() throws {
+        let (repository, directory) = Self.makeRepository()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try repository.createFolder(at: "Work")
+
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.createFolder(at: ".Work") }
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.createFolder(at: "Work/.Sub") }
+        #expect(throws: NotesRepositoryFolderError.self) { try repository.renameFolder(at: "Work", to: ".Work") }
+    }
 }

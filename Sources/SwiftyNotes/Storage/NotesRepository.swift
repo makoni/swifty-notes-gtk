@@ -324,7 +324,7 @@ public final class NotesRepository: @unchecked Sendable {
             let destination = parent.isEmpty ? trimmedNewName : "\(parent)/\(trimmedNewName)"
             let sourceURL = folderURL(for: source)
             let destinationURL = folderURL(for: destination)
-            try ensureFolderExistsUnlocked(at: source)
+            try ensureFolderIsNotInsideNoteUnlocked(at: source)
             try validateAbsolutePathLength(destinationURL)
             if destination != source,
                fileManager.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
@@ -346,7 +346,7 @@ public final class NotesRepository: @unchecked Sendable {
             guard !trimmed.isEmpty else {
                 throw NotesRepositoryFolderError.invalidName(path)
             }
-            try ensureFolderExistsUnlocked(at: trimmed)
+            try ensureFolderIsNotInsideNoteUnlocked(at: trimmed)
             let folderURL = folderURL(for: trimmed)
             var notesToTrash: [(URL, String)] = []
             try walkNoteDirectoriesUnlocked(at: folderURL, folderPath: trimmed) { url, parentFolder in
@@ -373,9 +373,9 @@ public final class NotesRepository: @unchecked Sendable {
                 throw NotesRepositoryFolderError.invalidName(path)
             }
             let parent = Self.trimmedFolderPath(newParentPath)
-            try ensureFolderExistsUnlocked(at: source)
+            try ensureFolderIsNotInsideNoteUnlocked(at: source)
             if !parent.isEmpty {
-                try ensureFolderExistsUnlocked(at: parent)
+                try ensureFolderIsNotInsideNoteUnlocked(at: parent)
             }
             if parent == source || Self.isPath(parent, descendantOf: source) {
                 throw NotesRepositoryFolderError.wouldNestInsideSelf(source: source, destination: parent)
@@ -742,12 +742,10 @@ public final class NotesRepository: @unchecked Sendable {
             return
         }
         let note = try loadNoteUnlocked(from: trashedDirectory, folderPath: "")
-        let target = note.originalFolderPath ?? ""
+        let target = restorableFolderPathUnlocked(note.originalFolderPath ?? "")
         let restoredFolderURL = target.isEmpty ? notesDirectory : folderURL(for: target)
         // Recreate the original folder path if it disappeared while
-        // the note was in the trash. Skip the validation that
-        // ``createFolder`` runs — the path was already valid when
-        // the note was saved.
+        // the note was in the trash.
         try fileManager.createDirectory(at: restoredFolderURL, withIntermediateDirectories: true)
         let destination = restoredFolderURL.appendingPathComponent(
             noteID.uuidString.lowercased(),
@@ -770,6 +768,40 @@ public final class NotesRepository: @unchecked Sendable {
         )
         let data = try metadataEncoder.encode(cleared)
         try data.write(to: metadataURL, options: .atomic)
+    }
+
+    /// The folder a trashed note goes back to: its original one, or the
+    /// library root when that is not a folder the library can show.
+    ///
+    /// `meta.json` is only a file in the notes folder. It can arrive with a
+    /// synced or downloaded library, so its path is not trusted to stay inside:
+    /// `..`, hidden names and symlinked folders all fall back to the root.
+    private func restorableFolderPathUnlocked(_ originalFolderPath: String) -> String {
+        let components = originalFolderPath
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .map(String.init)
+        var current = ""
+        for component in components {
+            guard (try? validateFolderName(component)) != nil else { return "" }
+            current = Self.joinedFolderPath(parent: current, child: component)
+            if let type = itemTypeWithoutFollowingSymlinks(at: folderURL(for: current)), type != .typeDirectory {
+                return ""
+            }
+        }
+        guard (try? ensureNoNoteAncestorUnlocked(current)) != nil else { return "" }
+        return current
+    }
+
+    /// The type of the item itself, `nil` when there is none.
+    ///
+    /// The path must not end in a slash, as a directory URL's does: the system
+    /// then resolves a symlink and reports the directory it points to.
+    private func itemTypeWithoutFollowingSymlinks(at url: URL) -> FileAttributeType? {
+        var path = url.path(percentEncoded: false)
+        while path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
+        return (try? fileManager.attributesOfItem(atPath: path))?[.type] as? FileAttributeType
     }
 
     private func permanentlyDeleteUnlocked(noteID: UUID) throws {
@@ -1202,15 +1234,9 @@ public final class NotesRepository: @unchecked Sendable {
     private func stageOrphanedAssetsUnlocked(for note: Note) throws {
         let noteDirectoryURL = noteDirectoryURL(for: note)
         let assetsDirectoryURL = noteAssetsDirectoryURL(for: note)
-        let referencedAssets = Self.referencedAssetPaths(in: note.content)
         let existingAssets = try existingAssetPathsUnlocked(in: assetsDirectoryURL)
-        var stagedAssets = try loadStagedOrphanedAssetsUnlocked(from: noteDirectoryURL)
-
-        stagedAssets.formUnion(existingAssets.subtracting(referencedAssets))
-        stagedAssets.subtract(referencedAssets)
-        stagedAssets.formIntersection(existingAssets)
-
-        try persistStagedOrphanedAssetsUnlocked(stagedAssets, in: noteDirectoryURL)
+        let referencedAssets = Self.referencedAssetPaths(among: existingAssets, in: note.content)
+        try persistStagedOrphanedAssetsUnlocked(existingAssets.subtracting(referencedAssets), in: noteDirectoryURL)
     }
 
     private func pruneStagedOrphanedAssetsUnlocked() throws {
@@ -1226,13 +1252,16 @@ public final class NotesRepository: @unchecked Sendable {
 
         let markdownURL = noteDirectoryURL.appendingPathComponent(Self.noteFilename, isDirectory: false)
         let content = try String(contentsOf: markdownURL, encoding: .utf8)
-        let referencedAssets = Self.referencedAssetPaths(in: content)
+        // The manifest is only a file in the notes folder, and can arrive with
+        // a synced or downloaded library. Delete nothing on its word alone: a
+        // path must also be a file found inside this note's assets directory.
+        let existingAssets = try existingAssetPathsUnlocked(
+            in: noteDirectoryURL.appendingPathComponent(Self.assetsDirectoryName, isDirectory: true),
+        )
 
-        for relativePath in stagedAssets where !referencedAssets.contains(relativePath) {
-            let assetURL = noteDirectoryURL.appendingPathComponent(relativePath, isDirectory: false)
-            if fileManager.fileExists(atPath: assetURL.path(percentEncoded: false)) {
-                try fileManager.removeItem(at: assetURL)
-            }
+        let candidates = stagedAssets.intersection(existingAssets)
+        for relativePath in candidates.subtracting(Self.referencedAssetPaths(among: candidates, in: content)) {
+            try fileManager.removeItem(at: noteDirectoryURL.appendingPathComponent(relativePath, isDirectory: false))
         }
 
         try persistStagedOrphanedAssetsUnlocked([], in: noteDirectoryURL)
@@ -1263,8 +1292,12 @@ public final class NotesRepository: @unchecked Sendable {
         try data.write(to: manifestURL, options: .atomic)
     }
 
+    /// The files that belong to a note, for staging and pruning.
+    ///
+    /// Empty when the assets directory is a symlink: its files live elsewhere,
+    /// so they are not the note's to delete.
     private func existingAssetPathsUnlocked(in assetsDirectoryURL: URL) throws -> Set<String> {
-        guard fileManager.fileExists(atPath: assetsDirectoryURL.path(percentEncoded: false)) else { return [] }
+        guard itemTypeWithoutFollowingSymlinks(at: assetsDirectoryURL) == .typeDirectory else { return [] }
         let files = try recursiveRegularFilesUnlocked(in: assetsDirectoryURL)
         let assetRootComponents = assetsDirectoryURL.standardizedFileURL.pathComponents
         return Set(files.map { fileURL in
@@ -1477,10 +1510,13 @@ public final class NotesRepository: @unchecked Sendable {
         "\(directoryName)/\(noteFilename)"
     }
 
+    /// The one spelling of a folder path that the library uses: no slashes at
+    /// either end, and no empty components, so paths can be compared as text.
     static func trimmedFolderPath(_ rawPath: String) -> String {
         rawPath
             .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            .split(separator: "/", omittingEmptySubsequences: true)
+            .joined(separator: "/")
     }
 
     static func parentFolderPath(of folderPath: String) -> String {
@@ -1506,11 +1542,24 @@ public final class NotesRepository: @unchecked Sendable {
         return trimmed
     }
 
+    /// Accepts only paths the library itself could list: every component is a
+    /// valid name and a real directory, so neither `..` nor a symlink leads out.
     private func ensureFolderExistsUnlocked(at folderPath: String) throws {
-        let url = folderURL(for: folderPath)
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory),
-              isDirectory.boolValue else {
+        try validateFolderPathComponents(folderPath)
+        var current = ""
+        for component in folderPath.split(separator: "/", omittingEmptySubsequences: true) {
+            current = Self.joinedFolderPath(parent: current, child: String(component))
+            guard itemTypeWithoutFollowingSymlinks(at: folderURL(for: current)) == .typeDirectory else {
+                throw NotesRepositoryFolderError.notFound(folderPath)
+            }
+        }
+    }
+
+    /// The same for a folder about to be renamed, moved or deleted. A note is
+    /// a directory too, but not a folder: deleting it here would bypass Trash.
+    private func ensureFolderIsNotInsideNoteUnlocked(at folderPath: String) throws {
+        try ensureFolderExistsUnlocked(at: folderPath)
+        guard (try? ensureNoNoteAncestorUnlocked(folderPath)) != nil else {
             throw NotesRepositoryFolderError.notFound(folderPath)
         }
     }
@@ -1544,9 +1593,10 @@ public final class NotesRepository: @unchecked Sendable {
     }
 
     private func validateFolderName(_ name: String) throws {
+        // A leading dot covers `.` and `..`, and hidden folders: the library
+        // does not list them, so notes inside would disappear.
         guard !name.isEmpty,
-              name != ".",
-              name != "..",
+              !name.hasPrefix("."),
               !name.contains("/"),
               !name.contains("\0")
         else {
@@ -1589,15 +1639,65 @@ public final class NotesRepository: @unchecked Sendable {
         "\(assetsDirectoryName)/\(filename)"
     }
 
-    private static func referencedAssetPaths(in content: String) -> Set<String> {
-        let pattern = #"assets/[A-Za-z0-9._%+\-/]+"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
-        let range = NSRange(content.startIndex ..< content.endIndex, in: content)
-        let matches = regex.matches(in: content, range: range)
-        return Set(matches.compactMap { match in
-            guard let range = Range(match.range, in: content) else { return nil }
-            return String(content[range])
-        })
+    /// Which of `assets` the markdown mentions.
+    ///
+    /// Asks whether each known file is mentioned instead of parsing links out
+    /// of the text: file names keep their own letters and spaces, and a link
+    /// may spell them percent-encoded, escaped or in another Unicode
+    /// normalization. A false match only keeps a file; a miss deletes one.
+    private static func referencedAssetPaths(among assets: Set<String>, in content: String) -> Set<String> {
+        guard !assets.isEmpty else { return [] }
+        let raw = Data(content.precomposedStringWithCanonicalMapping.utf8)
+        let unescaped = unescapedMarkdown(raw)
+        let spellings = [raw, unescaped, percentDecoded(raw), percentDecoded(unescaped)]
+            .map { Data(String(decoding: $0, as: UTF8.self).precomposedStringWithCanonicalMapping.utf8) }
+        return assets.filter { asset in
+            let needle = Data(asset.precomposedStringWithCanonicalMapping.utf8)
+            return spellings.contains { $0.range(of: needle) != nil }
+        }
+    }
+
+    /// Decodes every valid `%XX` and leaves other percent signs alone, which
+    /// `removingPercentEncoding` does not: it gives up on the whole text.
+    private static func percentDecoded(_ bytes: Data) -> Data {
+        func hexValue(_ byte: UInt8) -> UInt8? {
+            switch byte {
+            case UInt8(ascii: "0") ... UInt8(ascii: "9"): byte - UInt8(ascii: "0")
+            case UInt8(ascii: "a") ... UInt8(ascii: "f"): byte - UInt8(ascii: "a") + 10
+            case UInt8(ascii: "A") ... UInt8(ascii: "F"): byte - UInt8(ascii: "A") + 10
+            default: nil
+            }
+        }
+        let source = [UInt8](bytes)
+        var result = Data(capacity: source.count)
+        var index = 0
+        while index < source.count {
+            if source[index] == UInt8(ascii: "%"), index + 2 < source.count,
+               let high = hexValue(source[index + 1]), let low = hexValue(source[index + 2]) {
+                result.append(high << 4 | low)
+                index += 3
+            } else {
+                result.append(source[index])
+                index += 1
+            }
+        }
+        return result
+    }
+
+    /// Drops markdown's backslash escapes and decodes `&amp;`.
+    private static func unescapedMarkdown(_ bytes: Data) -> Data {
+        let punctuation = Set("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~".utf8)
+        let source = [UInt8](bytes)
+        var result = Data(capacity: source.count)
+        var index = 0
+        while index < source.count {
+            if source[index] == UInt8(ascii: "\\"), index + 1 < source.count, punctuation.contains(source[index + 1]) {
+                index += 1
+            }
+            result.append(source[index])
+            index += 1
+        }
+        return Data(String(decoding: result, as: UTF8.self).replacingOccurrences(of: "&amp;", with: "&").utf8)
     }
 
     private static func normalizedImageExtension(for sourceURL: URL) -> String? {

@@ -1211,6 +1211,139 @@ struct RepositoryStateTests {
         #expect(!surfaced.contains(toss.id))
     }
 
+    @Test("Loading notes only prunes listed assets that live inside the note", arguments: [
+        "../../victim",
+        "assets/../../../victim",
+        "../../victim/file.txt",
+        ".",
+        "note.md",
+    ])
+    func loadingNotesOnlyPrunesListedAssetsThatLiveInsideTheNote(listedPath: String) throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let notesDirectory = temp.appendingPathComponent("notes", isDirectory: true)
+        let victim = temp.appendingPathComponent("victim/file.txt", isDirectory: false)
+        try FileManager.default.createDirectory(at: victim.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "keep".write(to: victim, atomically: true, encoding: .utf8)
+        let writer = NotesRepository(notesDirectory: notesDirectory)
+        let note = try writer.createNote()
+        try writeOrphanedAssetsManifest([listedPath], for: note, in: writer)
+
+        let notes = try NotesRepository(notesDirectory: notesDirectory).loadNotes()
+
+        #expect(notes.map(\.id) == [note.id])
+        #expect(try String(contentsOf: victim, encoding: .utf8) == "keep")
+    }
+
+    @Test("A symlinked assets directory is neither staged nor pruned")
+    func aSymlinkedAssetsDirectoryIsNeitherStagedNorPruned() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let notesDirectory = temp.appendingPathComponent("notes", isDirectory: true)
+        let victim = temp.appendingPathComponent("victim/file.txt", isDirectory: false)
+        try FileManager.default.createDirectory(at: victim.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "keep".write(to: victim, atomically: true, encoding: .utf8)
+        let writer = NotesRepository(notesDirectory: notesDirectory)
+        let note = try writer.createNote()
+        try FileManager.default.createSymbolicLink(
+            at: writer.noteAssetsDirectoryURL(for: note),
+            withDestinationURL: victim.deletingLastPathComponent(),
+        )
+
+        // Listed by a planted manifest.
+        try writeOrphanedAssetsManifest(["assets/file.txt"], for: note, in: writer)
+        _ = try NotesRepository(notesDirectory: notesDirectory).loadNotes()
+        #expect(FileManager.default.fileExists(atPath: victim.path(percentEncoded: false)))
+
+        // Listed by our own save, as an asset the note does not mention.
+        _ = try writer.save(note: note)
+        _ = try NotesRepository(notesDirectory: notesDirectory).loadNotes()
+        #expect(FileManager.default.fileExists(atPath: victim.path(percentEncoded: false)))
+    }
+
+    @Test("Restore puts a note at the root when its original folder is not a valid library folder", arguments: [
+        "../../applications",
+        "Work/../../outside",
+        "..",
+        ".trash",
+        ".hidden",
+        "link",
+        "link/nested",
+    ])
+    func restorePutsANoteAtTheRootWhenItsOriginalFolderIsNotValid(originalFolderPath: String) throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let notesDirectory = temp.appendingPathComponent("a/b/notes", isDirectory: true)
+        let outside = temp.appendingPathComponent("outside-link-target", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let repository = NotesRepository(notesDirectory: notesDirectory)
+        var note = try repository.createNote()
+        note.content = "# Kept"
+        note = try repository.save(note: note)
+        try repository.delete(note: note)
+        try FileManager.default.createSymbolicLink(
+            at: notesDirectory.appendingPathComponent("link", isDirectory: false),
+            withDestinationURL: outside,
+        )
+        let metadataURL = notesDirectory
+            .appendingPathComponent(".trash/\(note.stableID)/meta.json", isDirectory: false)
+        var metadata = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: metadataURL)) as? [String: Any],
+        )
+        metadata["originalFolderPath"] = originalFolderPath
+        try JSONSerialization.data(withJSONObject: metadata).write(to: metadataURL)
+
+        try repository.restore(noteWithID: note.id)
+
+        let restored = try repository.loadNotes()
+        #expect(restored.map(\.id) == [note.id])
+        #expect(restored.map(\.folderPath) == [""])
+        #expect(restored.map(\.content) == ["# Kept"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path(percentEncoded: false)).isEmpty)
+        #expect(try repository.trashedNotes().isEmpty)
+    }
+
+    @Test("Images a note links to survive the next launch however the link spells them", arguments: [
+        ("снимок-экрана.png", "![](assets/снимок-экрана.png)"),
+        ("снимок.png", "![](assets/%D1%81%D0%BD%D0%B8%D0%BC%D0%BE%D0%BA.png)"),
+        ("with space.png", "![](assets/with%20space.png) 100% sure"),
+        ("with space.png", "![](<assets/with space.png>)"),
+        ("caf\u{E9}.png", "![](assets/cafe\u{301}.png)"),
+        ("a_b.png", "![](assets/a\\_b.png)"),
+        ("a&b.png", "![](assets/a&amp;b.png)"),
+        ("a(1).png", "![](assets/a(1).png)"),
+        ("50%25.png", "![](assets/50%25.png)"),
+    ])
+    func imagesANoteLinksToSurviveTheNextLaunch(filename: String, content: String) throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let writer = NotesRepository(notesDirectory: temp)
+        var note = try writer.createNote()
+        let assets = writer.noteAssetsDirectoryURL(for: note)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        for name in [filename, "unused.png"] {
+            try Data([1]).write(to: assets.appendingPathComponent(name, isDirectory: false))
+        }
+        note.content = content
+        _ = try writer.save(note: note)
+
+        _ = try NotesRepository(notesDirectory: temp).loadNotes()
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: assets.path(percentEncoded: false)) == [filename])
+    }
+
+    private func writeOrphanedAssetsManifest(
+        _ relativePaths: [String],
+        for note: Note,
+        in repository: NotesRepository,
+    ) throws {
+        let manifest: [String: Any] = ["schemaVersion": 1, "relativePaths": relativePaths]
+        try JSONSerialization.data(withJSONObject: manifest).write(
+            to: repository.noteDirectoryURL(for: note)
+                .appendingPathComponent(".orphaned-assets.json", isDirectory: false),
+        )
+    }
+
     @Test("Restore moves a trashed note back to its original folder, recreating the folder if it disappeared in the meantime")
     func restoreMovesATrashedNoteBackToItsOriginalFolderRecreatingThe() throws {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
