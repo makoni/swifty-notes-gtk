@@ -22,7 +22,9 @@ extension MainWindow {
     }
 
     func applyEditorFormatting(_ action: MarkdownFormattingAction) {
-        guard state.selectedNote != nil else { return }
+        // The keyboard shortcuts come here too, and `editable = false` does not
+        // stop them from rewriting the trashed note being previewed.
+        guard state.selectedNote != nil, previewedTrashedNoteID == nil else { return }
         if action == .table {
             presentTableSizePicker()
             return

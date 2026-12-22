@@ -6,7 +6,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-08-04 21:34+0300\n"
 "Last-Translator: Sergey Armodin <support@spaceinbox.me>\n"
 "Language-Team: Russian\n"
@@ -161,6 +161,9 @@ msgstr "Нельзя поместить папку или заметку вну�
 
 msgid "Case Sensitive"
 msgstr "С учётом регистра"
+
+msgid "Changes could not be saved"
+msgstr "Не удалось сохранить изменения"
 
 msgid "Centred"
 msgstr "По центру"
@@ -393,6 +396,9 @@ msgstr "Удалено"
 msgid "Deleted %@"
 msgstr "Удалено %@"
 
+msgid "Discard Changes"
+msgstr "Не сохранять"
+
 msgid "Delete…"
 msgstr "Удалить…"
 
@@ -590,6 +596,9 @@ msgstr "Перейти к заголовку…"
 
 msgid "Jump-to-heading results"
 msgstr "Результаты перехода к заголовку"
+
+msgid "Keep Editing"
+msgstr "Продолжить редактирование"
 
 msgid "KaTeX fonts"
 msgstr "Шрифты KaTeX"

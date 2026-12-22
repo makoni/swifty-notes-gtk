@@ -71,9 +71,20 @@ extension MainWindow {
 
     func selectNote(at index: Int) {
         guard displayedNotes.indices.contains(index) else { return }
-        state.select(noteID: displayedNotes[index].id)
+        openNote(withID: displayedNotes[index].id)
+    }
+
+    /// Shows a regular note in the editor, saving the one it replaces and
+    /// ending the preview of a trashed one. Returns `false` and stays where it
+    /// is when that note could not be saved.
+    @discardableResult
+    func openNote(withID noteID: UUID) -> Bool {
+        guard savePendingEdits() else { return false }
+        clearTrashedNotePreviewMode()
+        state.select(noteID: noteID)
         renderSelection()
         persistWorkspaceState()
+        return true
     }
 
     /// Routed from the sidebar's `row-activated` signal. The row may be a
@@ -84,13 +95,7 @@ extension MainWindow {
         case let .folder(folder):
             toggleFolder(at: folder.path)
         case let .note(noteItem):
-            // Coming back to a regular note ends any trash-preview
-            // mode that may have been active so the editor goes
-            // editable again and the banner hides.
-            clearTrashedNotePreviewMode()
-            state.select(noteID: noteItem.note.id)
-            renderSelection()
-            persistWorkspaceState()
+            openNote(withID: noteItem.note.id)
         case .trashHeader:
             state.isTrashExpanded.toggle()
             refreshSidebar()
@@ -114,10 +119,7 @@ extension MainWindow {
         // and write it back into `state.selectedNote` (the regular
         // note) — the same data-loss bug `editable = false` closes
         // for keystrokes, just arriving via the timer instead.
-        if editor.buffer.modified, currentEditedNoteSnapshot() != nil {
-            saveCurrentEditedNote(announceSuccess: false)
-        }
-        autosave.cancel()
+        guard savePendingEdits() else { return }
 
         // Mark the editor as showing a trashed note. Four knobs
         // make this safe:
@@ -170,11 +172,13 @@ extension MainWindow {
     }
 
     func createNote() {
+        guard savePendingEdits() else { return }
         do {
             clearSearchIfNeeded()
             let note = try repository.createNote()
+            clearTrashedNotePreviewMode()
             state.upsert(note)
-            refreshDirectorySnapshot()
+            refreshDirectorySnapshot(afterWriting: note)
             renderSelection()
             persistWorkspaceState()
             MainContext.idle { [weak self] in
@@ -189,12 +193,13 @@ extension MainWindow {
     }
 
     func duplicateSelectedNote() {
-        guard let selected = state.selectedNote else { return }
+        guard savePendingEdits(), let selected = state.selectedNote else { return }
         do {
             clearSearchIfNeeded()
             let duplicated = try repository.duplicate(note: selected)
+            clearTrashedNotePreviewMode()
             state.upsert(duplicated)
-            refreshDirectorySnapshot()
+            refreshDirectorySnapshot(afterWriting: duplicated)
             renderSelection()
             persistWorkspaceState()
             toastOverlay.showPlainToast("Note duplicated".localized)
@@ -216,6 +221,9 @@ extension MainWindow {
     }
 
     func delete(note: Note) {
+        guard savePendingEdits() else { return }
+        // Saving may have found the note in another folder.
+        let note = state.notes.first { $0.id == note.id } ?? note
         do {
             try repository.delete(note: note)
             let notes = try repository.loadNotes()
@@ -242,8 +250,9 @@ extension MainWindow {
     }
 
     func restoreFromTrash(noteID: UUID) {
+        guard savePendingEdits() else { return }
         do {
-            try repository.restore(noteWithID: noteID)
+            let noteID = try repository.restore(noteWithID: noteID)
             state.setNotes(try repository.loadNotes())
             state.setTrashedNotes(try repository.trashedNotes())
             refreshFolderList()
@@ -500,10 +509,7 @@ extension MainWindow {
             switch item {
             case let .note(noteItem):
                 row.onRightClick { [weak self] x, y in
-                    guard let self else { return }
-                    state.select(noteID: noteItem.note.id)
-                    renderSelection()
-                    persistWorkspaceState()
+                    guard let self, openNote(withID: noteItem.note.id) else { return }
                     presentNoteContextMenu(forNoteID: noteItem.note.id, x: Int(x), y: Int(y))
                 }
             case let .folder(folder):

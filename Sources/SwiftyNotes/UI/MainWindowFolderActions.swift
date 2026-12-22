@@ -105,14 +105,16 @@ extension MainWindow {
     /// Creates a note inside `folderPath`, expanding the folder so the new
     /// note is visible right away.
     func createNote(in folderPath: String) {
+        guard savePendingEdits() else { return }
         do {
             clearSearchIfNeeded()
             let note = try repository.createNote(in: folderPath)
+            clearTrashedNotePreviewMode()
             state.upsert(note)
             if !folderPath.isEmpty {
                 state.setFolderExpanded(folderPath, expanded: true)
             }
-            refreshDirectorySnapshot()
+            refreshDirectorySnapshot(afterWriting: note)
             renderSelection()
             persistWorkspaceState()
             MainContext.idle { [weak self] in
@@ -212,6 +214,7 @@ extension MainWindow {
     }
 
     func renameFolder(at folderPath: String, to newName: String) {
+        guard savePendingEdits() else { return }
         do {
             try repository.renameFolder(at: folderPath, to: newName)
             // Re-load notes — a folder rename moves every nested note's
@@ -339,6 +342,9 @@ extension MainWindow {
     }
 
     func moveNote(_ note: Note, to folderPath: String) {
+        guard savePendingEdits() else { return }
+        // Saving may have found the note in another folder.
+        let note = state.notes.first { $0.id == note.id } ?? note
         do {
             let moved = try repository.move(note: note, to: folderPath)
             state.upsert(moved)
@@ -363,6 +369,7 @@ extension MainWindow {
     }
 
     func deleteFolder(at folderPath: String) {
+        guard savePendingEdits() else { return }
         do {
             try repository.deleteFolderRecursively(at: folderPath)
             let notes = try repository.loadNotes()

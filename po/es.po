@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Spanish\n"
@@ -152,6 +152,9 @@ msgstr "No se puede colocar una carpeta o una nota dentro del directorio de la n
 
 msgid "Case Sensitive"
 msgstr "Distinguir mayúsculas"
+
+msgid "Changes could not be saved"
+msgstr "No se pudieron guardar los cambios"
 
 msgid "Centred"
 msgstr "Centrado"
@@ -384,6 +387,9 @@ msgstr "Eliminada"
 msgid "Deleted %@"
 msgstr "%@ eliminado"
 
+msgid "Discard Changes"
+msgstr "Descartar cambios"
+
 msgid "Delete…"
 msgstr "Eliminar…"
 
@@ -579,6 +585,9 @@ msgstr "Ir a un título…"
 
 msgid "Jump-to-heading results"
 msgstr "Resultados del salto a títulos"
+
+msgid "Keep Editing"
+msgstr "Seguir editando"
 
 msgid "KaTeX fonts"
 msgstr "Fuentes de KaTeX"

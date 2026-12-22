@@ -101,6 +101,12 @@ final class ExternalDocumentWindow {
         window.isActive
     }
 
+    /// Why the last save failed; shown when closing cannot save either.
+    var lastSaveError: (any Error)?
+    /// See ``MainWindow/discardsUnsavedChanges``.
+    var discardsUnsavedChanges = false
+    var activeUnsavedChangesDialog: AlertDialog?
+
     // Outline panel
     let outlineSidebar = OutlineSidebar()
     let outlineToggleButton = MainWindow.iconButton(named: "view-list-bullet-symbolic")
@@ -378,6 +384,7 @@ private extension ExternalDocumentWindow {
 
         editor.view.onChanged { [weak self] in
             guard let self, !self.suppressEditorChange else { return }
+            discardsUnsavedChanges = false
             scheduleTypingPreviewRefresh()
             updateHeaderSubtitle()
             autosave.scheduleSave(after: autosaveDelay) { [weak self] in
@@ -406,11 +413,7 @@ private extension ExternalDocumentWindow {
         }
 
         window.onCloseRequest { [weak self] in
-            self?.saveCurrentDocument(announceSuccess: false)
-            self?.stopExternalChangeMonitor()
-            self?.previewScrollSyncScheduler.cancel()
-            self?.autosave.cancel()
-            return false
+            self?.handleCloseRequest() ?? false
         }
 
         window.addKeyboardShortcut("<Ctrl>s") { [weak self] in
@@ -944,6 +947,42 @@ private extension ExternalDocumentWindow {
     }
 }
 
+extension ExternalDocumentWindow: UnsavedChangesHolder {
+    /// `true` keeps the window open.
+    func handleCloseRequest() -> Bool {
+        guard saveBeforeClosing(orDiscardThen: { [weak self] in self?.window.close() }) else { return true }
+        stopExternalChangeMonitor()
+        previewScrollSyncScheduler.cancel()
+        return false
+    }
+
+    func saveBeforeClosing(orDiscardThen proceed: @escaping @MainActor () -> Void) -> Bool {
+        autosave.cancel()
+        // An untouched file is left alone: writing it anyway brought deleted
+        // files back.
+        if discardsUnsavedChanges || !editor.buffer.modified || saveDocument(to: fileURL, successMessage: nil) {
+            return true
+        }
+        guard activeUnsavedChangesDialog == nil else { return false }
+        activeUnsavedChangesDialog = UnsavedChangesDialog.present(
+            over: window,
+            error: lastSaveError,
+            saveElsewhereLabel: "Save As…".localized,
+            onSaveElsewhere: { [weak self] in self?.saveDocumentAs() },
+            onDiscard: { [weak self] in
+                self?.discardsUnsavedChanges = true
+                proceed()
+            },
+            onClosed: { [weak self] in self?.activeUnsavedChangesDialog = nil },
+        )
+        return false
+    }
+
+    func presentForUnsavedChanges() {
+        window.present()
+    }
+}
+
 @MainActor
 private extension ExternalDocumentWindow {
     func saveDocumentNow() {
@@ -985,6 +1024,7 @@ private extension ExternalDocumentWindow {
     }
 
     func handleSaveFailure(_ error: Error) {
+        lastSaveError = error
         toastOverlay.showPlainToast(String(format: "Could not save file: %@".localized, error.localizedDescription))
         updateHeaderSubtitle()
     }

@@ -6,7 +6,7 @@ msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 "Project-Id-Version: swifty-notes-gtk\n"
 "Language: \n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 
 msgid " The notes will move to Trash so you can restore them."
 msgstr ""
@@ -149,6 +149,9 @@ msgid "Case Sensitive"
 msgstr ""
 
 msgid "Centred"
+msgstr ""
+
+msgid "Changes could not be saved"
 msgstr ""
 
 msgid "Check for Updates…"
@@ -382,6 +385,9 @@ msgstr ""
 msgid "Delete…"
 msgstr ""
 
+msgid "Discard Changes"
+msgstr ""
+
 msgid "Dismiss"
 msgstr ""
 
@@ -577,6 +583,9 @@ msgid "Jump-to-heading results"
 msgstr ""
 
 msgid "KaTeX fonts"
+msgstr ""
+
+msgid "Keep Editing"
 msgstr ""
 
 msgid "Language"

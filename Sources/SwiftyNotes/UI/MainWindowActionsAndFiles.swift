@@ -385,7 +385,7 @@ extension MainWindow {
             return "![\(Self.droppedImageAltText(for: sourceURL))](\(relativePath))"
         }
 
-        refreshDirectorySnapshot()
+        refreshDirectorySnapshot(afterWriting: selected)
         editor.buffer.insertAtCursor(snippets.joined(separator: "\n"))
         toastOverlay.showPlainToast(nlocalized("Image added to note", "Images added to note", count: UInt(sourceURLs.count)))
     }
@@ -411,7 +411,7 @@ extension MainWindow {
             fileExtension: "png",
             for: selected,
         )
-        refreshDirectorySnapshot()
+        refreshDirectorySnapshot(afterWriting: selected)
         editor.buffer.insertAtCursor("![](\(relativePath))")
         toastOverlay.showPlainToast("Image pasted into note".localized)
     }
@@ -440,12 +440,13 @@ extension MainWindow {
                 )
                 return
             }
-            guard let path else { return }
+            guard let path, savePendingEdits() else { return }
             do {
                 clearSearchIfNeeded()
                 let note = try repository.importNote(from: URL(fileURLWithPath: path))
+                clearTrashedNotePreviewMode()
                 state.upsert(note)
-                refreshDirectorySnapshot()
+                refreshDirectorySnapshot(afterWriting: note)
                 renderSelection()
                 persistWorkspaceState()
                 toastOverlay.showPlainToast(String(format: "Imported %@".localized, MathInlineText.readable(note.title)))
@@ -771,6 +772,7 @@ extension MainWindow {
         do {
             let notes = try repository.loadNotes()
             state.setNotes(notes)
+            state.setTrashedNotes((try? repository.trashedNotes()) ?? state.trashedNotes)
             refreshFolderList()
             directorySnapshot = try repository.directoryMonitorSnapshot()
             deferredExternalSnapshot = nil
@@ -838,11 +840,32 @@ extension MainWindow {
         reloadFromDisk(announce: true, forceDiscardingUnsavedChanges: true)
     }
 
+    /// Accepts the disk as it is now. Only for callers that have just loaded
+    /// every note again; after writing one, use
+    /// ``refreshDirectorySnapshot(afterWriting:)``.
     func refreshDirectorySnapshot() {
         do {
             directorySnapshot = try repository.directoryMonitorSnapshot()
             deferredExternalSnapshot = nil
             externalReloadDeferred = false
+        } catch {
+            toastOverlay.showPlainToast("Could not update notes index".localized)
+        }
+    }
+
+    /// Accepts our own change to `note` and nothing else. A change someone
+    /// else made to another note stays a difference, so it is still reloaded:
+    /// right after a save, or by the next poll.
+    func refreshDirectorySnapshot(afterWriting note: Note) {
+        do {
+            let latest = try repository.directoryMonitorSnapshot()
+            directorySnapshot = directorySnapshot.accepting(
+                latest,
+                forNoteDirectory: repository.noteDirectoryURL(for: note).lastPathComponent,
+            )
+            let hasForeignChanges = directorySnapshot != latest
+            deferredExternalSnapshot = hasForeignChanges ? latest : nil
+            externalReloadDeferred = externalReloadDeferred && hasForeignChanges
         } catch {
             toastOverlay.showPlainToast("Could not update notes index".localized)
         }

@@ -109,6 +109,7 @@ extension OutlineHosting {
     /// renamed or deleted since the snapshot no longer resolves and the
     /// drop is ignored.
     func reorderOutlineSection(movingID: String, beforeTargetID: String) {
+        guard editor.view.editable else { return }
         let currentMarkdown = editor.buffer.text
         guard let rewritten = OutlineReorder.movedMarkdown(
             currentMarkdown,
@@ -124,6 +125,7 @@ extension OutlineHosting {
     /// Inserts a starter `## Heading` at the cursor and focuses the
     /// editor. Wired to the outline panel's empty-state link.
     func insertStarterHeadingIntoEditor() {
+        guard editor.view.editable else { return }
         // Pad so the heading doesn't jam against surrounding text; the
         // trailing `\n\n` leaves the cursor where prose goes.
         let snippet: String

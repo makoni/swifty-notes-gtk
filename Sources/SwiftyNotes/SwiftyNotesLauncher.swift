@@ -25,6 +25,7 @@ final class AppController {
     private let appSettingsStore: AppSettingsStore
     private let allowsWindowPresentation: Bool
     private let launchOptions: AppLaunchOptions
+    private let quitApplication: @MainActor () -> Void
     fileprivate(set) var mainWindow: MainWindow?
     private var externalDocumentWindows: [ObjectIdentifier: ExternalDocumentWindow] = [:]
 
@@ -51,11 +52,30 @@ final class AppController {
         appSettingsStore: AppSettingsStore = AppSettingsStore(),
         allowsWindowPresentation: Bool = true,
         launchOptions: AppLaunchOptions = AppLaunchOptions(forceUpdateAvailable: false, passthroughArguments: []),
+        quitApplication: @escaping @MainActor () -> Void = { Application.current?.quit() },
     ) {
         self.stateStore = stateStore
         self.appSettingsStore = appSettingsStore
         self.allowsWindowPresentation = allowsWindowPresentation
         self.launchOptions = launchOptions
+        self.quitApplication = quitApplication
+    }
+
+    /// Saves every window and quits. Quitting destroys the windows without a
+    /// close request, so nothing else would save them. A window that cannot
+    /// save comes to the front and asks; quitting goes on if the user discards.
+    func requestQuit() {
+        let windows: [any UnsavedChangesHolder] = Array(externalDocumentWindows.values) + (mainWindow.map { [$0] } ?? [])
+        for window in windows {
+            guard window.saveBeforeClosing(orDiscardThen: { [weak self] in self?.requestQuit() }) else {
+                if allowsWindowPresentation {
+                    window.presentForUnsavedChanges()
+                }
+                return
+            }
+        }
+        mainWindow?.persistWorkspaceState()
+        quitApplication()
     }
 
     /// Re-applies the reading direction that `gtk_init` discarded.
@@ -310,7 +330,7 @@ public enum SwiftyNotesLauncher {
             flags: resolveApplicationFlags(env: environment),
         )
         let appController = AppController(launchOptions: launchOptions)
-        installQuitAction(on: app)
+        installQuitAction(on: app, controller: appController)
         installOutlineActions(on: app, controller: appController)
         installFormattingActions(on: app, controller: appController)
 
@@ -433,9 +453,9 @@ public enum SwiftyNotesLauncher {
     /// it to `app.quit` automatically) and lets the shortcut fire even
     /// when no swift-adwaita-managed window has focus.
     @MainActor
-    private static func installQuitAction(on app: Application) {
-        let quitAction = SimpleAction(name: "quit") {
-            Application.current?.quit()
+    private static func installQuitAction(on app: Application, controller: AppController) {
+        let quitAction = SimpleAction(name: "quit") { [weak controller] in
+            controller?.requestQuit()
         }
         app.addAction(quitAction)
 

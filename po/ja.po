@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Japanese\n"
@@ -145,6 +145,9 @@ msgstr "「%@」にあるノートのディレクトリの中には、フォル�
 
 msgid "Case Sensitive"
 msgstr "大文字と小文字を区別"
+
+msgid "Changes could not be saved"
+msgstr "変更を保存できませんでした"
 
 msgid "Centred"
 msgstr "中央揃え"
@@ -377,6 +380,9 @@ msgstr "削除済み"
 msgid "Deleted %@"
 msgstr "%@ を削除しました"
 
+msgid "Discard Changes"
+msgstr "変更を破棄"
+
 msgid "Delete…"
 msgstr "削除…"
 
@@ -570,6 +576,9 @@ msgstr "見出しへ移動…"
 
 msgid "Jump-to-heading results"
 msgstr "見出しへの移動の候補"
+
+msgid "Keep Editing"
+msgstr "編集を続ける"
 
 msgid "KaTeX fonts"
 msgstr "KaTeX フォント"

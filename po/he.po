@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Hebrew\n"
@@ -152,6 +152,9 @@ msgstr "לא ניתן להניח תיקייה או פתק בתוך תיקיית 
 
 msgid "Case Sensitive"
 msgstr "תלוי רישיות"
+
+msgid "Changes could not be saved"
+msgstr "לא ניתן לשמור את השינויים"
 
 msgid "Centred"
 msgstr "ממורכז"
@@ -384,6 +387,9 @@ msgstr "נמחק"
 msgid "Deleted %@"
 msgstr "%@ נמחק"
 
+msgid "Discard Changes"
+msgstr "התעלמות מהשינויים"
+
 msgid "Delete…"
 msgstr "מחיקה…"
 
@@ -579,6 +585,9 @@ msgstr "קפיצה לכותרת…"
 
 msgid "Jump-to-heading results"
 msgstr "תוצאות הקפיצה לכותרת"
+
+msgid "Keep Editing"
+msgstr "המשך עריכה"
 
 msgid "KaTeX fonts"
 msgstr "גופני KaTeX"

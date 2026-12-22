@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-04 16:30+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: German\n"
@@ -152,6 +152,9 @@ msgstr "Im Notizverzeichnis unter „%@“ kann kein Ordner und keine Notiz abge
 
 msgid "Case Sensitive"
 msgstr "Groß-/Kleinschreibung beachten"
+
+msgid "Changes could not be saved"
+msgstr "Änderungen konnten nicht gespeichert werden"
 
 msgid "Centred"
 msgstr "Zentriert"
@@ -384,6 +387,9 @@ msgstr "Gelöscht"
 msgid "Deleted %@"
 msgstr "%@ gelöscht"
 
+msgid "Discard Changes"
+msgstr "Änderungen verwerfen"
+
 msgid "Delete…"
 msgstr "Löschen …"
 
@@ -579,6 +585,9 @@ msgstr "Zu Überschrift springen …"
 
 msgid "Jump-to-heading results"
 msgstr "Ergebnisse für den Sprung zu Überschriften"
+
+msgid "Keep Editing"
+msgstr "Weiter bearbeiten"
 
 msgid "KaTeX fonts"
 msgstr "KaTeX-Schriften"

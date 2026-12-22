@@ -29,6 +29,19 @@ public struct NotesDirectorySnapshot: Sendable, Equatable {
     public init(entries: [Entry] = []) {
         self.entries = entries
     }
+
+    /// This snapshot with the one note directory taken from `latest`, wherever
+    /// it is now. Every other entry stays as it was, so a change made to
+    /// another note since then is still a difference.
+    func accepting(_ latest: NotesDirectorySnapshot, forNoteDirectory name: String) -> NotesDirectorySnapshot {
+        func isOwn(_ entry: Entry) -> Bool {
+            entry.filename == name || entry.filename.hasSuffix("/\(name)")
+        }
+        return NotesDirectorySnapshot(
+            entries: (entries.filter { !isOwn($0) } + latest.entries.filter(isOwn))
+                .sorted { $0.filename < $1.filename },
+        )
+    }
 }
 
 private struct StoredNoteMetadata: Codable {
@@ -566,10 +579,11 @@ public final class NotesRepository: @unchecked Sendable {
     public func save(note: Note) throws -> Note {
         try queue.sync {
             try ensureNotesDirectoryUnlocked()
+            let folderPath = try folderPathForSavingUnlocked(note)
             let updated = Note(
                 id: note.id,
                 filename: Self.noteRelativePath(forDirectoryNamed: noteDirectoryName(for: note)),
-                folderPath: note.folderPath,
+                folderPath: folderPath,
                 createdAt: note.createdAt,
                 updatedAt: Date(),
                 content: note.content,
@@ -578,6 +592,25 @@ public final class NotesRepository: @unchecked Sendable {
             try stageOrphanedAssetsUnlocked(for: updated)
             return updated
         }
+    }
+
+    /// Where the note is now. Another process may have moved it, or a folder
+    /// above it, since the caller loaded it; writing to the remembered place
+    /// would leave two copies. A note deleted meanwhile comes back from the
+    /// Trash with its images: the caller has newer text for it.
+    private func folderPathForSavingUnlocked(_ note: Note) throws -> String {
+        let remembered = noteDirectoryURL(for: note)
+        guard !fileManager.fileExists(atPath: remembered.path(percentEncoded: false)) else { return note.folderPath }
+        let directoryName = noteDirectoryName(for: note)
+        if let moved = try storedNoteEntriesUnlocked().first(where: { $0.directoryURL.lastPathComponent == directoryName }) {
+            return moved.folderPath
+        }
+        let trashed = trashDirectoryURL.appendingPathComponent(note.stableID, isDirectory: true)
+        if fileManager.fileExists(atPath: trashed.path(percentEncoded: false)) {
+            try fileManager.createDirectory(at: remembered.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fileManager.moveItem(at: trashed, to: remembered)
+        }
+        return note.folderPath
     }
 
     /// Pure decision helper for the auto-prune sweep. Returns the
@@ -631,7 +664,11 @@ public final class NotesRepository: @unchecked Sendable {
     /// Moves a soft-deleted note back to its original folder
     /// (recreating the folder if it disappeared in the meantime) and
     /// clears the trash metadata.
-    public func restore(noteWithID id: UUID) throws {
+    ///
+    /// Returns the ID it has now: a new one when the library already holds a
+    /// note with the old ID, so that neither copy replaces the other.
+    @discardableResult
+    public func restore(noteWithID id: UUID) throws -> UUID {
         try queue.sync { try restoreUnlocked(noteID: id) }
     }
 
@@ -680,10 +717,9 @@ public final class NotesRepository: @unchecked Sendable {
 
         let destinationPath = destinationDirectory.path(percentEncoded: false)
         if fileManager.fileExists(atPath: destinationPath) {
-            // A previous trash entry with the same id is still on
-            // disk (e.g. a crash mid-operation). Wipe it so the move
-            // can proceed atomically.
-            try fileManager.removeItem(at: destinationDirectory)
+            // Another copy of this note was trashed before. Keep it, under
+            // an ID of its own.
+            try renumberTrashedNoteUnlocked(at: destinationDirectory)
         }
 
         if fileManager.fileExists(atPath: sourceDirectory.path(percentEncoded: false)) {
@@ -713,6 +749,26 @@ public final class NotesRepository: @unchecked Sendable {
         try data.write(to: metadataURL, options: .atomic)
     }
 
+    private func renumberTrashedNoteUnlocked(at directory: URL) throws {
+        let newID = UUID()
+        let newDirectory = trashDirectoryURL.appendingPathComponent(newID.uuidString.lowercased(), isDirectory: true)
+        let older = try? loadNoteUnlocked(from: directory, folderPath: "")
+        try fileManager.moveItem(at: directory, to: newDirectory)
+        guard let older else { return }
+        let metadata = StoredNoteMetadata(
+            schemaVersion: Self.storageSchemaVersion,
+            id: newID,
+            createdAt: older.createdAt,
+            updatedAt: older.updatedAt,
+            deletedAt: older.deletedAt,
+            originalFolderPath: older.originalFolderPath,
+        )
+        try metadataEncoder.encode(metadata).write(
+            to: newDirectory.appendingPathComponent(Self.metadataFilename, isDirectory: false),
+            options: .atomic,
+        )
+    }
+
     private func trashedNotesUnlocked() throws -> [Note] {
         let trashURL = trashDirectoryURL
         guard fileManager.fileExists(atPath: trashURL.path(percentEncoded: false)) else {
@@ -735,32 +791,33 @@ public final class NotesRepository: @unchecked Sendable {
             .sorted { ($0.deletedAt ?? Date.distantPast) > ($1.deletedAt ?? Date.distantPast) }
     }
 
-    private func restoreUnlocked(noteID: UUID) throws {
+    private func restoreUnlocked(noteID: UUID) throws -> UUID {
         let trashedDirectory = trashDirectoryURL
             .appendingPathComponent(noteID.uuidString.lowercased(), isDirectory: true)
         guard fileManager.fileExists(atPath: trashedDirectory.path(percentEncoded: false)) else {
-            return
+            return noteID
         }
         let note = try loadNoteUnlocked(from: trashedDirectory, folderPath: "")
+        let isTaken = try storedNoteEntriesUnlocked().contains {
+            $0.directoryURL.lastPathComponent == noteID.uuidString.lowercased()
+        }
+        let restoredID = isTaken ? UUID() : noteID
         let target = restorableFolderPathUnlocked(note.originalFolderPath ?? "")
         let restoredFolderURL = target.isEmpty ? notesDirectory : folderURL(for: target)
         // Recreate the original folder path if it disappeared while
         // the note was in the trash.
         try fileManager.createDirectory(at: restoredFolderURL, withIntermediateDirectories: true)
         let destination = restoredFolderURL.appendingPathComponent(
-            noteID.uuidString.lowercased(),
+            restoredID.uuidString.lowercased(),
             isDirectory: true,
         )
-        if fileManager.fileExists(atPath: destination.path(percentEncoded: false)) {
-            try fileManager.removeItem(at: destination)
-        }
         try fileManager.moveItem(at: trashedDirectory, to: destination)
 
         // Clear the trash markers on the restored note's meta.json.
         let metadataURL = destination.appendingPathComponent(Self.metadataFilename, isDirectory: false)
         let cleared = StoredNoteMetadata(
             schemaVersion: Self.storageSchemaVersion,
-            id: note.id,
+            id: isTaken ? restoredID : note.id,
             createdAt: note.createdAt,
             updatedAt: note.updatedAt,
             deletedAt: nil,
@@ -768,6 +825,7 @@ public final class NotesRepository: @unchecked Sendable {
         )
         let data = try metadataEncoder.encode(cleared)
         try data.write(to: metadataURL, options: .atomic)
+        return isTaken ? restoredID : note.id
     }
 
     /// The folder a trashed note goes back to: its original one, or the

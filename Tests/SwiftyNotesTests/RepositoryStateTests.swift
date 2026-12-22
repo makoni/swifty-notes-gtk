@@ -1332,6 +1332,33 @@ struct RepositoryStateTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: assets.path(percentEncoded: false)) == [filename])
     }
 
+    @Test("Restoring or trashing a note never replaces another copy of it")
+    func restoringOrTrashingANoteNeverReplacesAnotherCopy() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let repository = NotesRepository(notesDirectory: temp)
+        let old = try repository.createNote(initialContent: "old")
+        try repository.moveToTrash(note: old)
+        // The same note again, as a sync tool or a backup would bring it back.
+        let trashed = temp.appendingPathComponent(".trash/\(old.stableID)", isDirectory: true)
+        let live = temp.appendingPathComponent(old.stableID, isDirectory: true)
+        try FileManager.default.copyItem(at: trashed, to: live)
+        try "new".write(to: live.appendingPathComponent("note.md"), atomically: true, encoding: .utf8)
+
+        let restoredID = try repository.restore(noteWithID: old.id)
+
+        var notes = try repository.loadNotes()
+        #expect(Dictionary(uniqueKeysWithValues: notes.map { ($0.id, $0.content) }) == [old.id: "new", restoredID: "old"])
+
+        try repository.moveToTrash(note: try #require(notes.first { $0.id == old.id }))
+        try FileManager.default.copyItem(at: trashed, to: live)
+        try "newest".write(to: live.appendingPathComponent("note.md"), atomically: true, encoding: .utf8)
+        notes = try repository.loadNotes()
+        try repository.moveToTrash(note: try #require(notes.first { $0.id == old.id }))
+
+        #expect(Set(try repository.trashedNotes().map(\.content)) == ["new", "newest"])
+    }
+
     private func writeOrphanedAssetsManifest(
         _ relativePaths: [String],
         for note: Note,

@@ -63,7 +63,11 @@ extension MainWindow {
         autosave.cancel()
     }
 
+    /// The selected note with the text in the editor, or `nil` when the editor
+    /// does not show that note: while a trashed one is previewed, the buffer
+    /// holds its text and `selectedNoteID` still names the regular note.
     func currentEditedNoteSnapshot() -> Note? {
+        guard previewedTrashedNoteID == nil else { return nil }
         guard var selected = state.selectedNote else { return nil }
         selected.content = editor.buffer.text
         return selected
@@ -73,23 +77,46 @@ extension MainWindow {
         !state.searchQuery.isEmpty || previousTitle != updatedNote.title
     }
 
-    func saveCurrentEditedNote(announceSuccess: Bool) {
-        guard let noteToSave = currentEditedNoteSnapshot() else { return }
+    /// Saves the edited note now if it has changes autosave has not written.
+    ///
+    /// Call this before anything that replaces the editor's text or reloads
+    /// notes from disk, and stop when it returns `false`: the text exists only
+    /// in the editor then.
+    func savePendingEdits() -> Bool {
+        autosave.cancel()
+        guard editor.buffer.modified else { return true }
+        return saveCurrentEditedNote(announceSuccess: false)
+    }
+
+    /// Returns `false` when there was something to save and it failed.
+    @discardableResult
+    func saveCurrentEditedNote(announceSuccess: Bool) -> Bool {
+        guard let noteToSave = currentEditedNoteSnapshot() else { return true }
         state.upsert(noteToSave)
         refreshSidebar()
         refreshPreview()
         do {
             let savedNote = try repository.save(note: noteToSave)
             handleSaveSuccess(savedNote, announceSuccess: announceSuccess)
+            return true
         } catch {
             handleSaveFailure(error)
+            return false
         }
     }
 
     func handleSaveSuccess(_ savedNote: Note, announceSuccess: Bool) {
         state.upsert(savedNote)
+        lastSaveError = nil
         editor.buffer.modified = false
-        refreshDirectorySnapshot()
+        refreshDirectorySnapshot(afterWriting: savedNote)
+        if !savedNote.folderPath.isEmpty, !state.folders.contains(savedNote.folderPath) {
+            refreshFolderList()
+        }
+        // Saving takes a note deleted by another process back out of the Trash.
+        if state.trashedNotes.contains(where: { $0.id == savedNote.id }), let trashed = try? repository.trashedNotes() {
+            state.setTrashedNotes(trashed)
+        }
         refreshSidebar()
         refreshPreview()
         updateHeaderSubtitle()
@@ -100,6 +127,7 @@ extension MainWindow {
     }
 
     func handleSaveFailure(_ error: Error) {
+        lastSaveError = error
         toastOverlay.showPlainToast(String(format: "Could not save note: %@".localized, error.localizedDescription))
         updateHeaderSubtitle()
     }
@@ -141,12 +169,12 @@ extension MainWindow {
     }
 
     func renameSelectedNote(to newTitle: String) {
-        guard let selected = state.selectedNote else { return }
+        guard savePendingEdits(), let selected = state.selectedNote else { return }
         let renamed = selected.retitled(newTitle)
         do {
             let saved = try repository.save(note: renamed)
             state.upsert(saved)
-            refreshDirectorySnapshot()
+            refreshDirectorySnapshot(afterWriting: saved)
             renderSelection()
             persistWorkspaceState()
             toastOverlay.showPlainToast("Note renamed".localized)
@@ -156,5 +184,37 @@ extension MainWindow {
                 body: error.localizedDescription,
             )
         }
+    }
+}
+
+extension MainWindow: UnsavedChangesHolder {
+    /// `true` keeps the window open.
+    func handleCloseRequest() -> Bool {
+        guard saveBeforeClosing(orDiscardThen: { [weak self] in self?.window.close() }) else { return true }
+        persistWorkspaceState()
+        stopExternalChangeMonitor()
+        previewScrollSyncScheduler.cancel()
+        return false
+    }
+
+    func saveBeforeClosing(orDiscardThen proceed: @escaping @MainActor () -> Void) -> Bool {
+        if discardsUnsavedChanges || savePendingEdits() { return true }
+        guard activeUnsavedChangesDialog == nil else { return false }
+        activeUnsavedChangesDialog = UnsavedChangesDialog.present(
+            over: window,
+            error: lastSaveError,
+            saveElsewhereLabel: "Export note…".localized,
+            onSaveElsewhere: { [weak self] in self?.exportSelectedNote() },
+            onDiscard: { [weak self] in
+                self?.discardsUnsavedChanges = true
+                proceed()
+            },
+            onClosed: { [weak self] in self?.activeUnsavedChangesDialog = nil },
+        )
+        return false
+    }
+
+    func presentForUnsavedChanges() {
+        window.present()
     }
 }

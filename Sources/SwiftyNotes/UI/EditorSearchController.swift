@@ -296,7 +296,7 @@ final class EditorSearchController {
     /// toast. No-op when there are no matches or the bar is in
     /// read-only mode.
     private func replaceAll() {
-        guard !bar.isReadOnly, !matches.isEmpty else { return }
+        guard !bar.isReadOnly, view.editable, !matches.isEmpty else { return }
         let snapshot = matches
         let text = buffer.text
 

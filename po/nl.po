@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Dutch\n"
@@ -152,6 +152,9 @@ msgstr "Een map of notitie kan niet in de notitiemap op ‘%@’ worden gezet."
 
 msgid "Case Sensitive"
 msgstr "Hoofdlettergevoelig"
+
+msgid "Changes could not be saved"
+msgstr "Wijzigingen konden niet worden opgeslagen"
 
 msgid "Centred"
 msgstr "Gecentreerd"
@@ -384,6 +387,9 @@ msgstr "Verwijderd"
 msgid "Deleted %@"
 msgstr "%@ verwijderd"
 
+msgid "Discard Changes"
+msgstr "Wijzigingen verwerpen"
+
 msgid "Delete…"
 msgstr "Verwijderen…"
 
@@ -579,6 +585,9 @@ msgstr "Naar kop springen…"
 
 msgid "Jump-to-heading results"
 msgstr "Resultaten van ‘Naar kop springen’"
+
+msgid "Keep Editing"
+msgstr "Verder bewerken"
 
 msgid "KaTeX fonts"
 msgstr "KaTeX-lettertypen"

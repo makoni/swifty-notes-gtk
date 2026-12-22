@@ -209,6 +209,13 @@ final class MainWindow {
     var externalChangeMonitorID: SourceID?
     var externalReloadDeferred = false
     var suppressEditorChange = false
+    var hasPresented = false
+    /// Why the last save failed; shown when closing cannot save either.
+    var lastSaveError: (any Error)?
+    /// The user chose to close without the text that cannot be saved. Any
+    /// further typing takes the choice back.
+    var discardsUnsavedChanges = false
+    var activeUnsavedChangesDialog: AlertDialog?
     lazy var previewRefreshScheduler = PreviewRefreshScheduler(
         render: { [weak self] blocks, baseDirectory in
             guard let self else { return }
@@ -377,6 +384,11 @@ final class MainWindow {
 
     func present() {
         window.present()
+        // Starting the app again activates the running one, which presents this
+        // window. Loading the notes a second time would replace the text being
+        // edited with the version on disk.
+        guard !hasPresented else { return }
+        hasPresented = true
         restorePreviewPaneLayout()
         loadInitialNotes()
         startExternalChangeMonitor()
@@ -669,6 +681,7 @@ final class MainWindow {
 
         editor.view.onChanged { [weak self] in
             guard let self, !self.suppressEditorChange else { return }
+            discardsUnsavedChanges = false
             // Belt-and-suspenders: every known buffer mutation in
             // trash-preview mode is gated upstream, but if a future
             // path adds a programmatic write we don't want it to
@@ -709,12 +722,7 @@ final class MainWindow {
         }
 
         window.onCloseRequest { [weak self] in
-            self?.saveCurrentEditedNote(announceSuccess: false)
-            self?.persistWorkspaceState()
-            self?.stopExternalChangeMonitor()
-            self?.previewScrollSyncScheduler.cancel()
-            self?.autosave.cancel()
-            return false
+            self?.handleCloseRequest() ?? false
         }
 
         window.addKeyboardShortcut("<Ctrl>n") { [weak self] in

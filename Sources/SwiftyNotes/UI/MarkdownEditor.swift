@@ -80,7 +80,9 @@ struct MarkdownEditor {
         let returnControllerPointer = returnKeyController.opaquePointer
         let returnTextViewPointer = UnsafeMutablePointer<GtkTextView>(view.opaquePointer)
         returnKeyController.onKeyPressed { [scopedBuffer = buffer] keyval, _, modifiers in
-            MarkdownEditor.handleReturnKey(
+            // Rewriting the buffer ourselves goes around `editable = false`.
+            guard gtk_text_view_get_editable(returnTextViewPointer) != 0 else { return false }
+            return MarkdownEditor.handleReturnKey(
                 keyval: keyval,
                 modifiers: modifiers.rawValue,
                 buffer: scopedBuffer,

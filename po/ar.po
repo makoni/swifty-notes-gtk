@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: swifty-notes-gtk\n"
-"POT-Creation-Date: 2026-12-20 23:49+0700\n"
+"POT-Creation-Date: 2026-12-22 18:14+0700\n"
 "PO-Revision-Date: 2026-09-05 12:40+0700\n"
 "Last-Translator: Swifty Notes contributors\n"
 "Language-Team: Arabic\n"
@@ -180,6 +180,9 @@ msgstr "لا يمكن وضع مجلد أو ملاحظة داخل دليل الم
 
 msgid "Case Sensitive"
 msgstr "مطابقة حالة الأحرف"
+
+msgid "Changes could not be saved"
+msgstr "تعذّر حفظ التغييرات"
 
 msgid "Centred"
 msgstr "توسيط"
@@ -412,6 +415,9 @@ msgstr "محذوفة"
 msgid "Deleted %@"
 msgstr "حُذفت %@"
 
+msgid "Discard Changes"
+msgstr "تجاهل التغييرات"
+
 msgid "Delete…"
 msgstr "حذف…"
 
@@ -615,6 +621,9 @@ msgstr "الانتقال إلى عنوان…"
 
 msgid "Jump-to-heading results"
 msgstr "نتائج الانتقال إلى عنوان"
+
+msgid "Keep Editing"
+msgstr "متابعة التحرير"
 
 msgid "KaTeX fonts"
 msgstr "خطوط KaTeX"

@@ -159,6 +159,7 @@ extension MainWindow {
     }
 
     private func moveDraggedFolder(sourcePath: String, into newParent: String) {
+        guard savePendingEdits() else { return }
         do {
             try repository.moveFolder(at: sourcePath, to: newParent)
             let notes = try repository.loadNotes()

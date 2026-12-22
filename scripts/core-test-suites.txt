@@ -32,3 +32,4 @@ PreviewTypographyTests
 ReplacementCharacterTests
 RepositoryStateTests
 SettingsStoreTests
+UnsavedEditsTests
