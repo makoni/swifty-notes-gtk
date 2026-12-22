@@ -306,8 +306,11 @@ extension MainWindow {
             return
         }
         let gate = URL(fileURLWithPath: runtimeDirectory, isDirectory: true).appendingPathComponent(name)
-        _ = MainContext.timeout(every: .milliseconds(100)) {
-            guard FileManager.default.fileExists(atPath: gate.path) else { return true }
+        _ = MainContext.timeout(every: .milliseconds(100)) { [weak self] in
+            guard let self else { return false }
+            // The switch goes through the settings window, which a busy
+            // machine can open after the test has given its signal.
+            guard activeSettingsWindow != nil, FileManager.default.fileExists(atPath: gate.path) else { return true }
             try? FileManager.default.removeItem(at: gate)
             switchLanguage()
             return false
