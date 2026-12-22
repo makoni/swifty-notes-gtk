@@ -1323,6 +1323,30 @@ msgstr "長いノートを行き来するためのドキュメントアウトラ
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "書式ツールバーとドキュメントアウトラインのパネルを備えたエディター全体。"
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "このアップデートはノートを保護し、多くの不具合を修正します。"
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "ノートの切り替え、ウィンドウを閉じる操作、終了の直前に入力したテキストが保存されます。保存に失敗した場合は、ウィンドウを開いたままお知らせします。"
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "破損したノートが1つあっても他のノートが隠れなくなり、取り外したドライブ上のノートのフォルダーも忘れられなくなりました。"
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "名前に空白や英字以外の文字を含む画像が、未使用として削除されなくなりました。"
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "セクションの移動やタスクのチェックの後も元に戻せるようになり、別のノートのテキストが入り込まなくなりました。"
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "書式設定コマンド、貼り付けたリンク、検索と置換が周囲のテキストを壊さなくなりました。"
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Windowsの改行、非常に深い入れ子、特殊な画像を含むノートでアプリがクラッシュしなくなりました。"
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "すべて置換、大きな画像、AppImageの更新でウィンドウが固まらなくなりました。"
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "このアップデートでは、編集が間違った場所に入ってしまう問題を修正しました。"
 

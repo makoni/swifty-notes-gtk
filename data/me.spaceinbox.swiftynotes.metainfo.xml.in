@@ -71,6 +71,20 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>This update protects your notes and fixes many bugs.</p>
+        <ul>
+          <li>Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so.</li>
+          <li>One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten.</li>
+          <li>Images with spaces or non-English letters in their names are no longer deleted as unused.</li>
+          <li>Undo works after moving a section or ticking a task, and no longer brings in text from another note.</li>
+          <li>Formatting commands, pasted links, and find and replace no longer damage the text around them.</li>
+          <li>Notes with Windows line endings, very deep nesting or unusual images no longer crash the app.</li>
+          <li>Replace All, large images and AppImage updates no longer freeze the window.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.6.2" date="2026-12-20">
+      <description>
         <p>This update fixes edits that landed in the wrong place.</p>
         <ul>
           <li>Find and replace, new lines, formatting and pasted links work at the right spot after emoji with a skin tone, flags and accented letters.</li>

@@ -1347,6 +1347,30 @@ msgstr "Нативный предпросмотр Markdown со структур
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Полноценный редактор с панелью форматирования и панелью структуры документа."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "Это обновление защищает ваши заметки и исправляет множество ошибок."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "Текст, набранный перед самым переключением заметки, закрытием окна или выходом, сохраняется. Если сохранить не удалось, окно остаётся открытым и сообщает об этом."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "Одна повреждённая заметка больше не скрывает все остальные, а папка заметок на отключённом диске не забывается."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "Изображения с пробелами или неанглийскими буквами в имени больше не удаляются как неиспользуемые."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "Отмена работает после перемещения раздела и отметки задачи и больше не подставляет текст из другой заметки."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "Команды форматирования, вставленные ссылки, поиск и замена больше не портят текст вокруг."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Заметки с переводами строк Windows, очень глубокой вложенностью или необычными изображениями больше не приводят к сбою приложения."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "«Заменить все», большие изображения и обновление AppImage больше не подвешивают окно."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "Это обновление исправляет правки, которые попадали не в то место."
 

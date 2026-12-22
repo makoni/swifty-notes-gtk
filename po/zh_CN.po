@@ -1323,6 +1323,30 @@ msgstr "带文档大纲的原生 Markdown 预览，便于浏览长笔记。"
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "带格式工具栏和文档大纲面板的完整编辑器。"
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "此更新保护您的笔记，并修复了许多错误。"
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "在切换笔记、关闭窗口或退出前刚输入的文本会被保存。如果保存失败，窗口会保持打开并提示您。"
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "一条损坏的笔记不再导致其他笔记全部无法显示，位于已断开驱动器上的笔记文件夹也不会被遗忘。"
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "名称中包含空格或非英文字母的图片不再被当作未使用的图片删除。"
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "移动章节或勾选任务后可以撤销，并且撤销不再带入其他笔记的文本。"
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "格式命令、粘贴的链接以及查找和替换不再损坏周围的文本。"
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "含有 Windows 换行符、极深嵌套或特殊图片的笔记不再导致应用崩溃。"
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "全部替换、大图片和 AppImage 更新不再使窗口卡住。"
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "本次更新修复了编辑落在错误位置的问题。"
 

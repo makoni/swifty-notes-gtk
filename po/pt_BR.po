@@ -1334,6 +1334,30 @@ msgstr "Visualização nativa do Markdown com a estrutura do documento para nave
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Editor completo com a barra de formatação e o painel de estrutura do documento."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "Esta atualização protege suas notas e corrige muitos erros."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "O texto digitado logo antes de trocar de nota, fechar a janela ou sair é salvo. Se não for possível salvar, a janela continua aberta e avisa."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "Uma nota danificada não esconde mais todas as outras, e uma pasta de notas em uma unidade desconectada não é esquecida."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "Imagens com espaços ou letras de outros idiomas no nome não são mais excluídas como não utilizadas."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "Desfazer funciona depois de mover uma seção ou marcar uma tarefa, e não traz mais texto de outra nota."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "Comandos de formatação, links colados e localizar e substituir não danificam mais o texto ao redor."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Notas com quebras de linha do Windows, aninhamento muito profundo ou imagens incomuns não fecham mais o aplicativo inesperadamente."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "Substituir tudo, imagens grandes e atualizações do AppImage não travam mais a janela."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "Esta atualização corrige edições que iam parar no lugar errado."
 

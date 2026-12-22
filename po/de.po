@@ -1334,6 +1334,30 @@ msgstr "Native Markdown-Vorschau mit Dokumentgliederung für lange Notizen."
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Vollständiger Editor mit Formatierungsleiste und Gliederungsbereich."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "Diese Aktualisierung schützt deine Notizen und behebt viele Fehler."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "Text, der kurz vor dem Wechseln der Notiz, dem Schließen des Fensters oder dem Beenden eingegeben wurde, wird gespeichert. Schlägt das Speichern fehl, bleibt das Fenster offen und meldet es."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "Eine beschädigte Notiz verbirgt nicht mehr alle anderen, und ein Notizordner auf einem getrennten Laufwerk wird nicht vergessen."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "Bilder mit Leerzeichen oder nicht englischen Buchstaben im Namen werden nicht mehr als unbenutzt gelöscht."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "Rückgängig funktioniert auch nach dem Verschieben eines Abschnitts oder dem Abhaken einer Aufgabe und holt keinen Text mehr aus einer anderen Notiz."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "Formatierungsbefehle, eingefügte Links sowie Suchen und Ersetzen beschädigen den umgebenden Text nicht mehr."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Notizen mit Windows-Zeilenenden, sehr tiefer Verschachtelung oder ungewöhnlichen Bildern bringen die App nicht mehr zum Absturz."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "„Alle ersetzen“, große Bilder und AppImage-Aktualisierungen frieren das Fenster nicht mehr ein."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "Dieses Update behebt Bearbeitungen, die an der falschen Stelle landeten."
 

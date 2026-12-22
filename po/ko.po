@@ -1323,6 +1323,30 @@ msgstr "긴 노트를 오갈 수 있는 문서 개요를 갖춘 네이티브 마
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "서식 도구 모음과 문서 개요 패널을 갖춘 전체 편집기입니다."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "이 업데이트는 노트를 보호하고 많은 버그를 수정합니다."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "노트 전환, 창 닫기 또는 종료 직전에 입력한 텍스트가 저장됩니다. 저장에 실패하면 창이 열린 채로 알려 줍니다."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "손상된 노트 하나 때문에 다른 노트가 모두 숨겨지지 않으며, 연결이 끊긴 드라이브의 노트 폴더도 잊히지 않습니다."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "이름에 공백이나 영문이 아닌 글자가 있는 이미지가 더 이상 미사용으로 삭제되지 않습니다."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "섹션을 옮기거나 할 일을 체크한 뒤에도 실행 취소가 되며, 다른 노트의 텍스트를 가져오지 않습니다."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "서식 명령, 붙여넣은 링크, 찾기 및 바꾸기가 더 이상 주변 텍스트를 손상하지 않습니다."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Windows 줄 끝, 매우 깊은 중첩 또는 특이한 이미지가 있는 노트 때문에 앱이 더 이상 비정상 종료되지 않습니다."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "모두 바꾸기, 큰 이미지, AppImage 업데이트가 더 이상 창을 멈추게 하지 않습니다."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "이번 업데이트는 편집이 엉뚱한 곳에 적용되던 문제를 고쳤습니다."
 

@@ -1334,6 +1334,30 @@ msgstr "Anteprima Markdown nativa con la struttura del documento per muoversi ne
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Editor completo con la barra di formattazione e il pannello della struttura del documento."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "Questo aggiornamento protegge le tue note e corregge molti errori."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "Il testo digitato subito prima di cambiare nota, chiudere la finestra o uscire viene salvato. Se il salvataggio non riesce, la finestra resta aperta e lo segnala."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "Una nota danneggiata non nasconde più tutte le altre, e una cartella delle note su un’unità scollegata non viene dimenticata."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "Le immagini con spazi o lettere non inglesi nel nome non vengono più eliminate come inutilizzate."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "Annulla funziona dopo aver spostato una sezione o spuntato un’attività, e non recupera più testo da un’altra nota."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "I comandi di formattazione, i link incollati e trova e sostituisci non danneggiano più il testo circostante."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Le note con fine riga di Windows, annidamento molto profondo o immagini insolite non mandano più in crash l’app."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "Sostituisci tutto, le immagini grandi e gli aggiornamenti AppImage non bloccano più la finestra."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "Questo aggiornamento corregge modifiche che finivano nel punto sbagliato."
 

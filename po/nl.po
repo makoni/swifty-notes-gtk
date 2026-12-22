@@ -1334,6 +1334,30 @@ msgstr "Native Markdown-voorbeeld met het documentoverzicht om door lange notiti
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Volledige editor met de opmaakwerkbalk en het paneel met het documentoverzicht."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "Deze update beschermt je notities en verhelpt veel fouten."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "Tekst die je typt vlak voordat je van notitie wisselt, het venster sluit of de app afsluit, wordt opgeslagen. Lukt dat niet, dan blijft het venster open en meldt het dat."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "Eén beschadigde notitie verbergt niet langer alle andere, en een notitiemap op een losgekoppeld station wordt niet vergeten."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "Afbeeldingen met spaties of niet-Engelse letters in de naam worden niet meer als ongebruikt verwijderd."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "Ongedaan maken werkt na het verplaatsen van een sectie of het afvinken van een taak, en haalt geen tekst meer uit een andere notitie."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "Opmaakopdrachten, geplakte links en zoeken en vervangen beschadigen de omringende tekst niet meer."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "Notities met Windows-regeleinden, zeer diepe nesting of ongewone afbeeldingen laten de app niet meer crashen."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "Alles vervangen, grote afbeeldingen en AppImage-updates laten het venster niet meer vastlopen."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "Deze update verhelpt bewerkingen die op de verkeerde plek terechtkwamen."
 

@@ -1334,6 +1334,30 @@ msgstr "תצוגה מקדימה מקורית של Markdown עם מתאר המס�
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "עורך מלא עם סרגל העיצוב ולוח מתאר המסמך."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "עדכון זה מגן על הפתקים שלך ומתקן באגים רבים."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "טקסט שהוקלד רגע לפני מעבר בין פתקים, סגירת החלון או יציאה נשמר. אם השמירה נכשלת, החלון נשאר פתוח ומודיע על כך."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "פתק פגום אחד כבר לא מסתיר את כל האחרים, ותיקיית פתקים בכונן מנותק אינה נשכחת."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "תמונות עם רווחים או אותיות שאינן באנגלית בשמן כבר לא נמחקות כאילו אינן בשימוש."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "ביטול פועל אחרי העברת מקטע או סימון משימה, וכבר לא מביא טקסט מפתק אחר."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "פקודות עיצוב, קישורים מודבקים וחיפוש והחלפה כבר לא פוגעים בטקסט שסביבם."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "פתקים עם סיומות שורה של Windows, קינון עמוק מאוד או תמונות חריגות כבר לא גורמים לקריסת היישום."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "החלפת הכול, תמונות גדולות ועדכוני AppImage כבר לא מקפיאים את החלון."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "עדכון זה מתקן עריכות שנחתו במקום הלא נכון."
 

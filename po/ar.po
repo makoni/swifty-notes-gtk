@@ -1378,6 +1378,30 @@ msgstr "معاينة ماركداون أصيلة مع مخطط المستند ل
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "محرر كامل مع شريط التنسيق ولوحة مخطط المستند."
 
+msgid "This update protects your notes and fixes many bugs."
+msgstr "يحمي هذا التحديث ملاحظاتك ويصلح أخطاءً كثيرة."
+
+msgid "Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so."
+msgstr "يُحفظ النص المكتوب قبيل التبديل بين الملاحظات أو إغلاق النافذة أو الخروج. وإذا فشل الحفظ، تبقى النافذة مفتوحة وتُعلمك بذلك."
+
+msgid "One damaged note no longer hides all the others, and a notes folder on a disconnected drive is not forgotten."
+msgstr "لم تعد ملاحظة تالفة واحدة تُخفي بقية الملاحظات، ولم يعد مجلد الملاحظات الموجود على قرص غير متصل يُنسى."
+
+msgid "Images with spaces or non-English letters in their names are no longer deleted as unused."
+msgstr "لم تعد الصور التي تحتوي أسماؤها على مسافات أو حروف غير إنجليزية تُحذف باعتبارها غير مستخدمة."
+
+msgid "Undo works after moving a section or ticking a task, and no longer brings in text from another note."
+msgstr "يعمل التراجع بعد نقل قسم أو تحديد مهمة، ولم يعد يجلب نصًا من ملاحظة أخرى."
+
+msgid "Formatting commands, pasted links, and find and replace no longer damage the text around them."
+msgstr "لم تعد أوامر التنسيق والروابط الملصقة والبحث والاستبدال تُتلف النص المحيط بها."
+
+msgid "Notes with Windows line endings, very deep nesting or unusual images no longer crash the app."
+msgstr "لم تعد الملاحظات ذات نهايات أسطر Windows أو التداخل العميق جدًا أو الصور غير المعتادة تتسبب في تعطل التطبيق."
+
+msgid "Replace All, large images and AppImage updates no longer freeze the window."
+msgstr "لم يعد استبدال الكل والصور الكبيرة وتحديثات AppImage تُجمّد النافذة."
+
 msgid "This update fixes edits that landed in the wrong place."
 msgstr "يصلح هذا التحديث تعديلات كانت تقع في غير موضعها."
 
