@@ -46,6 +46,7 @@ enum NotesCLI {
             let parsed = try ParsedInvocation(arguments: arguments, stdin: stdin)
             let repository = NotesRepository(
                 notesDirectory: parsed.notesDirectory ?? CLINotesDirectoryResolver.resolve(),
+                prunesUnusedAssets: false,
             )
 
             let output: String
@@ -114,7 +115,7 @@ enum NotesCLI {
             return .init(
                 exitCode: 0,
                 stdout: output.hasSuffix("\n") ? output : "\(output)\n",
-                stderr: "",
+                stderr: unreadableWarnings(for: repository),
             )
         } catch let error as NotesCLIError {
             return .init(exitCode: error.exitCode, stdout: "", stderr: "\(error.message)\n")
@@ -123,10 +124,19 @@ enum NotesCLI {
         }
     }
 
+    /// One line for each note the command had to leave out.
+    private static func unreadableWarnings(for repository: NotesRepository) -> String {
+        repository.unreadableNotes
+            .map { String(format: "Could not read %@: %@".localized, $0.path, $0.reason) + "\n" }
+            .joined()
+    }
+
     private static func loadNote(id: UUID, repository: NotesRepository) throws -> Note {
         let notes = try repository.loadNotes()
         guard let note = notes.first(where: { $0.id == id }) else {
-            throw NotesCLIError.notFound(String(format: "No note found for ID %@".localized, id.uuidString.lowercased()))
+            let message = String(format: "No note found for ID %@".localized, id.uuidString.lowercased())
+            let warnings = unreadableWarnings(for: repository).trimmingCharacters(in: .newlines)
+            throw NotesCLIError.notFound(warnings.isEmpty ? message : "\(message)\n\(warnings)")
         }
         return note
     }

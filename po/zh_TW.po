@@ -311,6 +311,9 @@ msgstr "無法貼上圖片"
 msgid "Could not permanently delete note"
 msgstr "無法永久刪除筆記"
 
+msgid "Could not read %@: %@"
+msgstr "無法讀取 %@：%@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "無法從標準輸入讀取 UTF-8 內容"
 
@@ -977,6 +980,9 @@ msgstr "游標移過時顯示拖曳提示。拖曳排序會另外提供。"
 msgid "Size"
 msgstr "尺寸"
 
+msgid "Some notes could not be read"
+msgstr "部分筆記無法讀取"
+
 msgid "Sort Notes"
 msgstr "筆記排序"
 
@@ -1076,6 +1082,9 @@ msgstr "磁碟空間不足，無法把筆記移到該資料夾。"
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "這會把筆記從磁碟上永久移除。這項操作無法復原。"
 
+msgid "They are still in the notes folder:"
+msgstr "它們仍在筆記資料夾中："
+
 msgid "Title"
 msgstr "標題"
 
@@ -1156,6 +1165,9 @@ msgstr "把選取的內容設為 Markdown 粗體"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "把選取的內容設為 Markdown 斜體"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "您的筆記資料夾無法使用。正在顯示預設資料夾。"
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` 只接受一個資料夾路徑。"

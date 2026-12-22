@@ -327,6 +327,9 @@ msgstr "Не удалось вставить изображение"
 msgid "Could not permanently delete note"
 msgstr "Не удалось навсегда удалить заметку"
 
+msgid "Could not read %@: %@"
+msgstr "Не удалось прочитать %@: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "Не удалось прочитать содержимое в кодировке UTF-8 из stdin"
 
@@ -999,6 +1002,9 @@ msgstr "Показывать индикатор перетаскивания п�
 msgid "Size"
 msgstr "Размер"
 
+msgid "Some notes could not be read"
+msgstr "Не удалось прочитать некоторые заметки"
+
 msgid "Sort Notes"
 msgstr "Сортировать заметки"
 
@@ -1098,6 +1104,9 @@ msgstr "На диске недостаточно места для переме�
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "Это навсегда удалит заметку с диска. Это действие нельзя отменить."
 
+msgid "They are still in the notes folder:"
+msgstr "Они по-прежнему лежат в папке заметок:"
+
 msgid "Title"
 msgstr "Название"
 
@@ -1178,6 +1187,9 @@ msgstr "Сделать выделенный текст полужирным"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "Сделать выделенный текст курсивом"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "Папка заметок недоступна. Показана папка по умолчанию."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "Для `folders create` необходимо указать ровно один путь к папке."

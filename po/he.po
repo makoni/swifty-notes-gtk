@@ -318,6 +318,9 @@ msgstr "לא ניתן להדביק את התמונה"
 msgid "Could not permanently delete note"
 msgstr "לא ניתן למחוק את הפתק לצמיתות"
 
+msgid "Could not read %@: %@"
+msgstr "לא ניתן לקרוא את %@: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "לא ניתן לקרוא תוכן UTF-8 מהקלט התקני"
 
@@ -987,6 +990,9 @@ msgstr "הצגת סימן הגרירה בריחוף. שינוי סדר בגרי�
 msgid "Size"
 msgstr "גודל"
 
+msgid "Some notes could not be read"
+msgstr "לא ניתן היה לקרוא חלק מהפתקים"
+
 msgid "Sort Notes"
 msgstr "מיון הפתקים"
 
@@ -1086,6 +1092,9 @@ msgstr "אין מספיק מקום בכונן כדי להעביר את הפתק�
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "פעולה זו מסירה את הפתק מהכונן לצמיתות. לא ניתן לבטל אותה."
 
+msgid "They are still in the notes folder:"
+msgstr "הם עדיין נמצאים בתיקיית הפתקים:"
+
 msgid "Title"
 msgstr "כותרת"
 
@@ -1166,6 +1175,9 @@ msgstr "עטיפת הבחירה בהדגשת Markdown"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "עטיפת הבחירה בנטייה של Markdown"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "תיקיית הפתקים אינה זמינה. מוצגת תיקיית ברירת המחדל."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "‏`folders create` דורשת נתיב תיקייה אחד בדיוק."

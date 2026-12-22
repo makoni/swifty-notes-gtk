@@ -29,13 +29,40 @@ enum ExternalMarkdownDocumentStore {
 
     static func save(content: String, to fileURL: URL, fileManager: FileManager = .default) throws -> ExternalMarkdownDocument {
         let standardizedURL = fileURL.standardizedFileURL
-        let directoryURL = standardizedURL.deletingLastPathComponent()
+        // An atomic write replaces what is at the path. Through a symlink that
+        // has to be the file it points to, not the link.
+        let targetURL = try resolvingSymlinks(at: standardizedURL, fileManager: fileManager)
+        let targetPath = targetURL.path(percentEncoded: false)
+        // Replacing needs only a writable folder, so ask about the file itself.
+        if fileManager.fileExists(atPath: targetPath), !fileManager.isWritableFile(atPath: targetPath) {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [NSFilePathErrorKey: targetPath])
+        }
+        let directoryURL = targetURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         guard let data = content.data(using: .utf8) else {
             throw CocoaError(.fileWriteInapplicableStringEncoding)
         }
-        try data.write(to: standardizedURL, options: .atomic)
+        let permissions = try? fileManager.attributesOfItem(atPath: targetPath)[.posixPermissions]
+        try data.write(to: targetURL, options: .atomic)
+        if let permissions {
+            try? fileManager.setAttributes([.posixPermissions: permissions], ofItemAtPath: targetPath)
+        }
         return try load(from: standardizedURL, fileManager: fileManager)
+    }
+
+    /// The file at the end of a chain of symlinks, whether it exists or not.
+    private static func resolvingSymlinks(at url: URL, fileManager: FileManager) throws -> URL {
+        var current = url
+        for _ in 0 ..< 40 {
+            guard let destination = try? fileManager.destinationOfSymbolicLink(atPath: current.path(percentEncoded: false)) else {
+                return current
+            }
+            current = destination.hasPrefix("/")
+                ? URL(fileURLWithPath: destination)
+                // Not standardized: `..` after a linked folder leaves the folder linked to.
+                : current.deletingLastPathComponent().appendingPathComponent(destination, isDirectory: false)
+        }
+        throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: url.path(percentEncoded: false)])
     }
 
     static func snapshot(of fileURL: URL, fileManager: FileManager = .default) throws -> ExternalDocumentFileSnapshot {
@@ -47,7 +74,9 @@ enum ExternalMarkdownDocumentStore {
         // space silently fails to open — the same class of bug as
         // issues #2 and #3 that 1cb8e41 fixed in storage / CLI /
         // settings code. Regression covered by issue #24.
-        let attributes = try fileManager.attributesOfItem(atPath: standardizedURL.path(percentEncoded: false))
+        // The attributes of a symlink do not change when its file does.
+        let resolvedURL = try resolvingSymlinks(at: standardizedURL, fileManager: fileManager)
+        let attributes = try fileManager.attributesOfItem(atPath: resolvedURL.path(percentEncoded: false))
         return .init(
             modifiedAt: (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0,
             fileSize: (attributes[.size] as? NSNumber)?.uint64Value ?? 0,
@@ -229,7 +258,7 @@ final class ExternalDocumentWindow {
         autosaveDelay: Duration? = nil,
         directoryOpener: @escaping (URL) throws -> Void = MainWindow.openDirectoryInSystemFileManager,
         importIntoLibrary: @escaping (URL) throws -> Note = { fileURL in
-            try NotesRepository(notesDirectory: NotesRepository.fallbackNotesDirectory()).importNote(from: fileURL)
+            try NotesRepository(notesDirectory: NotesRepository.fallbackNotesDirectory(), prunesUnusedAssets: false).importNote(from: fileURL)
         },
     ) throws {
         let loadedDocument = try ExternalMarkdownDocumentStore.load(from: fileURL)

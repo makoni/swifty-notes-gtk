@@ -111,7 +111,7 @@ final class AppController {
             state: AppState(persistedState: workspaceState),
             stateStore: stateStore,
             repository: NotesRepository(
-                notesDirectory: appSettings.resolvedNotesDirectory(),
+                notesDirectory: appSettings.normalizedAgainstFilesystem().resolvedNotesDirectory(),
             ),
             renderer: MarkdownRenderer(),
             autosave: AutosaveCoordinator(),
@@ -158,16 +158,10 @@ final class AppController {
     }
 
     private func currentAppSettings() -> AppSettings {
-        let loaded = (try? appSettingsStore.load()) ?? .default
-        let normalized = loaded.normalizedAgainstFilesystem()
-        if normalized != loaded {
-            // Persist the recovery so the user doesn't see the
-            // missing-folder errors on every launch. Best-effort; if the
-            // save fails we still hand back the in-memory normalized
-            // settings so the rest of startup uses a valid notes folder.
-            try? appSettingsStore.save(normalized)
-        }
-        return normalized
+        // A notes folder that is missing now may be back later, on a drive that
+        // is not mounted yet: use another one for the time being, but keep the
+        // setting. See `AppSettings.normalizedAgainstFilesystem()`.
+        (try? appSettingsStore.load()) ?? .default
     }
 
     func openDocuments(at fileURLs: [URL], application: Application) {
@@ -242,7 +236,11 @@ final class AppController {
     }
 
     private func importExternalDocumentIntoLibrary(from fileURL: URL) throws -> Note {
-        let repository = NotesRepository(notesDirectory: currentAppSettings().resolvedNotesDirectory())
+        let repository = NotesRepository(
+            notesDirectory: mainWindow?.repository.notesDirectoryURL
+                ?? currentAppSettings().normalizedAgainstFilesystem().resolvedNotesDirectory(),
+            prunesUnusedAssets: false,
+        )
         let importedNote = try repository.importNote(from: fileURL)
         mainWindow?.pollForExternalChanges()
         return importedNote

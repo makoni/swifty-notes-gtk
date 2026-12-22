@@ -318,6 +318,9 @@ msgstr "Bild konnte nicht eingefügt werden"
 msgid "Could not permanently delete note"
 msgstr "Notiz konnte nicht endgültig gelöscht werden"
 
+msgid "Could not read %@: %@"
+msgstr "%@ konnte nicht gelesen werden: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "UTF-8-Inhalt konnte nicht von stdin gelesen werden"
 
@@ -987,6 +990,9 @@ msgstr "Ziehpunkte beim Überfahren anzeigen. Das Umsortieren per Ziehen folgt s
 msgid "Size"
 msgstr "Größe"
 
+msgid "Some notes could not be read"
+msgstr "Einige Notizen konnten nicht gelesen werden"
+
 msgid "Sort Notes"
 msgstr "Notizen sortieren"
 
@@ -1086,6 +1092,9 @@ msgstr "Es ist nicht genug Speicherplatz vorhanden, um die Notizen in diesen Ord
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "Damit wird die Notiz endgültig vom Datenträger entfernt. Das lässt sich nicht rückgängig machen."
 
+msgid "They are still in the notes folder:"
+msgstr "Sie liegen weiterhin im Notizordner:"
+
 msgid "Title"
 msgstr "Titel"
 
@@ -1166,6 +1175,9 @@ msgstr "Die Auswahl in Markdown fett auszeichnen"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "Die Auswahl in Markdown kursiv auszeichnen"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "Der Notizordner ist nicht verfügbar. Der Standardordner wird angezeigt."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` erwartet genau einen Ordnerpfad."

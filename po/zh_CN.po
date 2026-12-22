@@ -311,6 +311,9 @@ msgstr "无法粘贴图片"
 msgid "Could not permanently delete note"
 msgstr "无法永久删除笔记"
 
+msgid "Could not read %@: %@"
+msgstr "无法读取 %@：%@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "无法从标准输入读取 UTF-8 内容"
 
@@ -977,6 +980,9 @@ msgstr "悬停时显示拖动提示。拖动排序将另行提供。"
 msgid "Size"
 msgstr "尺寸"
 
+msgid "Some notes could not be read"
+msgstr "部分笔记无法读取"
+
 msgid "Sort Notes"
 msgstr "笔记排序"
 
@@ -1076,6 +1082,9 @@ msgstr "磁盘空间不足，无法将笔记移动到该文件夹。"
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "这会将笔记从磁盘上永久删除。此操作无法撤销。"
 
+msgid "They are still in the notes folder:"
+msgstr "它们仍在笔记文件夹中："
+
 msgid "Title"
 msgstr "标题"
 
@@ -1156,6 +1165,9 @@ msgstr "将选中内容设为 Markdown 粗体"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "将选中内容设为 Markdown 斜体"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "您的笔记文件夹不可用。正在显示默认文件夹。"
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` 只接受一个文件夹路径。"

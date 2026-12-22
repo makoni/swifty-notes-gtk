@@ -37,6 +37,7 @@ extension MainWindow {
                 notes = try repository.loadNotes()
             }
             state.setNotes(notes)
+            reportUnreadableNotes()
             state.setTrashedNotes(try repository.trashedNotes())
             state.setFolders(try repository.listFolders())
             if seededOnboarding {
@@ -47,6 +48,9 @@ extension MainWindow {
                 state.setFolderExpanded(NotesRepository.defaultSeedGuidesFolder, expanded: true)
             }
             directorySnapshot = try repository.directoryMonitorSnapshot()
+            if appSettings.normalizedAgainstFilesystem() != appSettings {
+                toastOverlay.showPlainToast("Your notes folder is not available. Showing the default folder.".localized)
+            }
             renderSelection()
             flushPendingPreviewRefresh()
             updateHeaderSubtitle()

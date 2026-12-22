@@ -311,6 +311,9 @@ msgstr "이미지를 붙여 넣지 못했습니다"
 msgid "Could not permanently delete note"
 msgstr "노트를 영구히 삭제하지 못했습니다"
 
+msgid "Could not read %@: %@"
+msgstr "%@을(를) 읽을 수 없습니다: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "표준 입력에서 UTF-8 내용을 읽지 못했습니다"
 
@@ -977,6 +980,9 @@ msgstr "포인터를 올리면 드래그 표시를 보여 줍니다. 끌어서 �
 msgid "Size"
 msgstr "크기"
 
+msgid "Some notes could not be read"
+msgstr "일부 노트를 읽을 수 없습니다"
+
 msgid "Sort Notes"
 msgstr "노트 정렬"
 
@@ -1076,6 +1082,9 @@ msgstr "그 폴더로 노트를 옮길 디스크 공간이 부족합니다."
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "노트를 디스크에서 영구히 지웁니다. 이 작업은 되돌릴 수 없습니다."
 
+msgid "They are still in the notes folder:"
+msgstr "노트 폴더에 그대로 남아 있습니다:"
+
 msgid "Title"
 msgstr "제목"
 
@@ -1156,6 +1165,9 @@ msgstr "선택한 부분을 마크다운 굵게로 감쌉니다"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "선택한 부분을 마크다운 기울임으로 감쌉니다"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "노트 폴더를 사용할 수 없습니다. 기본 폴더를 표시합니다."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create`에는 폴더 경로를 정확히 하나 지정해야 합니다."

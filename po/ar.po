@@ -346,6 +346,9 @@ msgstr "تعذّر لصق الصورة"
 msgid "Could not permanently delete note"
 msgstr "تعذّر حذف الملاحظة نهائيًا"
 
+msgid "Could not read %@: %@"
+msgstr "تعذّرت قراءة %@: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "تعذّرت قراءة محتوى UTF-8 من الدخل القياسي"
 
@@ -1027,6 +1030,9 @@ msgstr "أظهر مؤشر السحب عند مرور المؤشر. إعادة ا
 msgid "Size"
 msgstr "المقاس"
 
+msgid "Some notes could not be read"
+msgstr "تعذّرت قراءة بعض الملاحظات"
+
 msgid "Sort Notes"
 msgstr "ترتيب الملاحظات"
 
@@ -1126,6 +1132,9 @@ msgstr "لا توجد مساحة كافية على القرص لنقل ملاح�
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "يزيل هذا الملاحظة من القرص نهائيًا. لا يمكن التراجع عن هذا الإجراء."
 
+msgid "They are still in the notes folder:"
+msgstr "ما زالت موجودة في مجلد الملاحظات:"
+
 msgid "Title"
 msgstr "العنوان"
 
@@ -1206,6 +1215,9 @@ msgstr "إحاطة التحديد بتنسيق ماركداون العريض"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "إحاطة التحديد بتنسيق ماركداون المائل"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "مجلد ملاحظاتك غير متاح. يُعرض المجلد الافتراضي."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "يتطلب `folders create` مسار مجلد واحدًا بالضبط."

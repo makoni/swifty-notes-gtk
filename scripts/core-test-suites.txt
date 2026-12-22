@@ -5,6 +5,7 @@ ExtractorTests
 GObjectWeakReferenceTests
 HostileNoteTests
 LanguageSwitchingTests
+LibraryResilienceTests
 LocalizationCatalogTests
 LocalizationTests
 LongStringLayoutTests

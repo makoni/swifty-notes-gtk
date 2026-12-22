@@ -565,7 +565,7 @@ final class SettingsWindow {
             let appliedSettings = try applySettingsChange(updatedSettings)
             updateSettings(appliedSettings)
             updateNotesDirectory(
-                appliedSettings.resolvedNotesDirectory(defaultDirectory: defaultNotesDirectory),
+                appliedSettings.normalizedAgainstFilesystem().resolvedNotesDirectory(defaultDirectory: defaultNotesDirectory),
             )
         } catch {
             updateSettings(currentSettings)

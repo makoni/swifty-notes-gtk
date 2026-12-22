@@ -706,16 +706,31 @@ extension MainWindow {
         ).normalized(defaultDirectory: defaultDirectory)
         let targetDirectory = targetSettings.resolvedNotesDirectory(defaultDirectory: defaultDirectory)
         let currentDirectory = repository.notesDirectoryURL.standardizedFileURL
-        guard targetDirectory != currentDirectory else { return currentDirectory }
+        guard targetDirectory != currentDirectory else {
+            if targetSettings != appSettings {
+                // The folder in use only stood in for one that is unavailable;
+                // now it is the user's choice.
+                try appSettingsStore.save(targetSettings)
+                applyRuntimeSettings(targetSettings, shouldRefreshPreview: false)
+            }
+            return currentDirectory
+        }
+        // The configured folder is back, and holds notes of its own. Return to
+        // it; the notes made meanwhile stay where they are.
+        let returnsToConfiguredDirectory = targetDirectory == appSettings.customNotesDirectoryURL
+            && (try? FileManager.default.contentsOfDirectory(atPath: targetDirectory.path(percentEncoded: false)))?.isEmpty == false
 
         try saveModifiedNoteBeforeStorageMove()
         stopExternalChangeMonitor()
         do {
             try repository.ensureNotesDirectory()
-            try NotesDirectoryRelocator.relocate(from: currentDirectory, to: targetDirectory)
+            if !returnsToConfiguredDirectory {
+                try NotesDirectoryRelocator.relocate(from: currentDirectory, to: targetDirectory)
+            }
             do {
                 try appSettingsStore.save(targetSettings)
             } catch {
+                guard !returnsToConfiguredDirectory else { throw error }
                 do {
                     try NotesDirectoryRelocator.relocate(from: targetDirectory, to: currentDirectory)
                 } catch let rollbackError {
@@ -729,9 +744,14 @@ extension MainWindow {
                 throw error
             }
 
-            repository = NotesRepository(notesDirectory: targetDirectory)
+            repository = NotesRepository(notesDirectory: targetDirectory, prunesUnusedAssets: returnsToConfiguredDirectory)
             let notes = try repository.loadNotes()
             state.setNotes(notes)
+            if returnsToConfiguredDirectory {
+                clearTrashedNotePreviewMode()
+                state.setTrashedNotes(try repository.trashedNotes())
+            }
+            reportUnreadableNotes()
             refreshFolderList()
             directorySnapshot = try repository.directoryMonitorSnapshot()
             deferredExternalSnapshot = nil
@@ -773,6 +793,7 @@ extension MainWindow {
             let notes = try repository.loadNotes()
             state.setNotes(notes)
             state.setTrashedNotes((try? repository.trashedNotes()) ?? state.trashedNotes)
+            reportUnreadableNotes()
             refreshFolderList()
             directorySnapshot = try repository.directoryMonitorSnapshot()
             deferredExternalSnapshot = nil
@@ -783,11 +804,29 @@ extension MainWindow {
                 toastOverlay.showPlainToast("Notes reloaded from disk".localized)
             }
         } catch {
+            // Do not try again, with another dialog, until something changes.
+            directorySnapshot = (try? repository.directoryMonitorSnapshot()) ?? directorySnapshot
             presentError(
                 heading: "Could not reload notes".localized,
                 body: error.localizedDescription,
             )
         }
+    }
+
+    /// Names the notes the last load left out, each of them once.
+    func reportUnreadableNotes() {
+        let unreadable = repository.unreadableNotes
+        let new = unreadable.filter { !reportedUnreadableNotes.contains($0) }
+        reportedUnreadableNotes = Set(unreadable)
+        guard !new.isEmpty else { return }
+        var lines = new.prefix(10).map { "\($0.path): \($0.reason)" }
+        if new.count > lines.count {
+            lines.append("…")
+        }
+        presentError(
+            heading: "Some notes could not be read".localized,
+            body: "They are still in the notes folder:".localized + "\n\n" + lines.joined(separator: "\n"),
+        )
     }
 
     func startExternalChangeMonitor() {
@@ -886,6 +925,9 @@ extension MainWindow {
         dialog.addResponse("ok", label: "OK".localized)
         dialog.defaultResponse = "ok"
         dialog.closeResponse = "ok"
+        #if DEBUG
+        debugLastError = (heading, body)
+        #endif
         dialog.present(window)
     }
 

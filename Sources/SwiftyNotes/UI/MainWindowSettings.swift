@@ -9,7 +9,11 @@ extension MainWindow {
         let targetDirectory = normalizedSettings.resolvedNotesDirectory(defaultDirectory: defaultDirectory)
         let currentDirectory = repository.notesDirectoryURL.standardizedFileURL
 
-        if targetDirectory != currentDirectory {
+        // Only when the choice of folder changed: the configured one can differ
+        // from the one in use because it is unavailable, and saving some other
+        // preference must not move the notes there.
+        let configuredPath = appSettings.normalized(defaultDirectory: defaultDirectory).customNotesDirectoryPath
+        if targetDirectory != currentDirectory, normalizedSettings.customNotesDirectoryPath != configuredPath {
             _ = try changeNotesDirectory(to: targetDirectory, targetSettings: normalizedSettings)
             appSettingsDidChange?(appSettings)
             return appSettings

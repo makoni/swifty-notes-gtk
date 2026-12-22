@@ -318,6 +318,9 @@ msgstr "Kan de afbeelding niet plakken"
 msgid "Could not permanently delete note"
 msgstr "Kan de notitie niet definitief verwijderen"
 
+msgid "Could not read %@: %@"
+msgstr "Kan %@ niet lezen: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "Kan geen UTF-8-inhoud van stdin lezen"
 
@@ -987,6 +990,9 @@ msgstr "Toon de sleepgreep bij aanwijzen. Slepen om te herschikken komt apart."
 msgid "Size"
 msgstr "Afmetingen"
 
+msgid "Some notes could not be read"
+msgstr "Sommige notities konden niet worden gelezen"
+
 msgid "Sort Notes"
 msgstr "Notities sorteren"
 
@@ -1086,6 +1092,9 @@ msgstr "Er is niet genoeg schijfruimte om je notities naar die map te verplaatse
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "Hiermee wordt de notitie definitief van de schijf verwijderd. Dit kan niet ongedaan worden gemaakt."
 
+msgid "They are still in the notes folder:"
+msgstr "Ze staan nog in de notitiemap:"
+
 msgid "Title"
 msgstr "Titel"
 
@@ -1166,6 +1175,9 @@ msgstr "De selectie vet maken in Markdown"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "De selectie cursief maken in Markdown"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "Je notitiemap is niet beschikbaar. De standaardmap wordt getoond."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` vereist precies één mappad."

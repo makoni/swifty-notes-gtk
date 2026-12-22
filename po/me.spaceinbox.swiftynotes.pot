@@ -6,7 +6,7 @@ msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 "Project-Id-Version: swifty-notes-gtk\n"
 "Language: \n"
-"POT-Creation-Date: 2026-12-22 18:14+0700\n"
+"POT-Creation-Date: 2026-12-22 19:33+0700\n"
 
 msgid " The notes will move to Trash so you can restore them."
 msgstr ""
@@ -311,6 +311,9 @@ msgid "Could not paste image"
 msgstr ""
 
 msgid "Could not permanently delete note"
+msgstr ""
+
+msgid "Could not read %@: %@"
 msgstr ""
 
 msgid "Could not read UTF-8 content from stdin"
@@ -988,6 +991,9 @@ msgstr ""
 msgid "Size"
 msgstr ""
 
+msgid "Some notes could not be read"
+msgstr ""
+
 msgid "Sort Notes"
 msgstr ""
 
@@ -1089,6 +1095,9 @@ msgstr ""
 msgid "There is not enough disk space to move your notes to that folder."
 msgstr ""
 
+msgid "They are still in the notes folder:"
+msgstr ""
+
 msgid ""
 "This permanently removes the note from disk. This action can't be undone."
 msgstr ""
@@ -1175,6 +1184,9 @@ msgid "Wrap the selection in bold markdown"
 msgstr ""
 
 msgid "Wrap the selection in italic markdown"
+msgstr ""
+
+msgid "Your notes folder is not available. Showing the default folder."
 msgstr ""
 
 msgid "`folders create` requires exactly one folder path."

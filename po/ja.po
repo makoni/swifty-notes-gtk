@@ -311,6 +311,9 @@ msgstr "画像を貼り付けられませんでした"
 msgid "Could not permanently delete note"
 msgstr "ノートを完全に削除できませんでした"
 
+msgid "Could not read %@: %@"
+msgstr "%@を読み込めませんでした: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "標準入力から UTF-8 の内容を読み取れませんでした"
 
@@ -977,6 +980,9 @@ msgstr "ポインターを重ねたときにドラッグ用の目印を表示し
 msgid "Size"
 msgstr "サイズ"
 
+msgid "Some notes could not be read"
+msgstr "一部のノートを読み込めませんでした"
+
 msgid "Sort Notes"
 msgstr "ノートを並べ替え"
 
@@ -1076,6 +1082,9 @@ msgstr "そのフォルダーにノートを移動するだけのディスク容
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "ノートをディスクから完全に削除します。この操作は取り消せません。"
 
+msgid "They are still in the notes folder:"
+msgstr "ノートのフォルダーには残っています:"
+
 msgid "Title"
 msgstr "タイトル"
 
@@ -1156,6 +1165,9 @@ msgstr "選択部分を Markdown の太字にします"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "選択部分を Markdown の斜体にします"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "ノートのフォルダーを利用できません。デフォルトのフォルダーを表示しています。"
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` にはフォルダーのパスをちょうど1つ指定してください。"

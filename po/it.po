@@ -318,6 +318,9 @@ msgstr "Impossibile incollare l'immagine"
 msgid "Could not permanently delete note"
 msgstr "Impossibile eliminare definitivamente la nota"
 
+msgid "Could not read %@: %@"
+msgstr "Impossibile leggere %@: %@"
+
 msgid "Could not read UTF-8 content from stdin"
 msgstr "Impossibile leggere contenuto UTF-8 dallo standard input"
 
@@ -987,6 +990,9 @@ msgstr "Mostra l'indicatore di trascinamento al passaggio del mouse. Il riordino
 msgid "Size"
 msgstr "Dimensioni"
 
+msgid "Some notes could not be read"
+msgstr "Impossibile leggere alcune note"
+
 msgid "Sort Notes"
 msgstr "Ordina le note"
 
@@ -1086,6 +1092,9 @@ msgstr "Non c'è spazio su disco sufficiente per spostare le tue note in quella 
 msgid "This permanently removes the note from disk. This action can't be undone."
 msgstr "La nota verrà rimossa definitivamente dal disco. L'operazione non può essere annullata."
 
+msgid "They are still in the notes folder:"
+msgstr "Sono ancora nella cartella delle note:"
+
 msgid "Title"
 msgstr "Titolo"
 
@@ -1166,6 +1175,9 @@ msgstr "Racchiudi la selezione nel grassetto Markdown"
 
 msgid "Wrap the selection in italic markdown"
 msgstr "Racchiudi la selezione nel corsivo Markdown"
+
+msgid "Your notes folder is not available. Showing the default folder."
+msgstr "La cartella delle note non è disponibile. Viene mostrata quella predefinita."
 
 msgid "`folders create` requires exactly one folder path."
 msgstr "`folders create` richiede esattamente un percorso di cartella."

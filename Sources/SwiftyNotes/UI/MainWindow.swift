@@ -197,6 +197,11 @@ final class MainWindow {
 
     var displayedNotes: [Note] = []
     var directorySnapshot = NotesDirectorySnapshot()
+    /// See ``reportUnreadableNotes()``.
+    var reportedUnreadableNotes: Set<UnreadableNote> = []
+    #if DEBUG
+    var debugLastError: (heading: String, body: String)?
+    #endif
     var trashContextMenu: Popover?
     /// Non-nil while the user is previewing a note from the Trash.
     /// Used to gate the read-only-editor + banner state and to wire

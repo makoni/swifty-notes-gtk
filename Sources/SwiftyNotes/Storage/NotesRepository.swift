@@ -64,6 +64,13 @@ private struct StagedOrphanedAssets: Codable {
     let relativePaths: [String]
 }
 
+/// A note, folder or old-style markdown file that could not be read.
+public struct UnreadableNote: Sendable, Hashable {
+    /// Relative to the notes directory.
+    public let path: String
+    public let reason: String
+}
+
 public enum NoteExportAssetCollision: Sendable {
     case fail
     case merge
@@ -153,12 +160,19 @@ public final class NotesRepository: @unchecked Sendable {
     private let queue: DispatchQueue
     private let metadataEncoder = JSONEncoder()
     private let metadataDecoder = JSONDecoder()
-    private var hasPrunedStagedOrphanedAssets = false
+    private var hasPrunedStagedOrphanedAssets: Bool
+    private var unreadable: [UnreadableNote] = []
 
+    /// `prunesUnusedAssets`: whether opening the library deletes the images
+    /// that earlier saves left without a link. Only the process that owns the
+    /// editor may do that, when it starts: the undo history of a running one
+    /// can still bring such a link back.
     public init(
         notesDirectory: URL = NotesRepository.defaultNotesDirectory(),
         fileManager: FileManager = .default,
+        prunesUnusedAssets: Bool = true,
     ) {
+        hasPrunedStagedOrphanedAssets = !prunesUnusedAssets
         self.notesDirectory = notesDirectory
         self.fileManager = fileManager
         formatter = ISO8601DateFormatter()
@@ -184,7 +198,7 @@ public final class NotesRepository: @unchecked Sendable {
     }
 
     public static func defaultNotesDirectory() -> URL {
-        if let configuredDirectory = try? AppSettingsStore().load().customNotesDirectoryURL {
+        if let configuredDirectory = try? AppSettingsStore().load().normalizedAgainstFilesystem().customNotesDirectoryURL {
             return configuredDirectory
         }
         return fallbackNotesDirectory()
@@ -214,15 +228,42 @@ public final class NotesRepository: @unchecked Sendable {
         }
     }
 
+    /// What the last ``loadNotes()`` had to leave out.
+    public var unreadableNotes: [UnreadableNote] {
+        queue.sync { unreadable }
+    }
+
+    /// Every note that can be read. The others are left alone on disk and
+    /// listed in ``unreadableNotes``: one damaged file must not take the rest
+    /// of the library with it.
     public func loadNotes() throws -> [Note] {
         try queue.sync {
             try ensureNotesDirectoryUnlocked()
-            let notes = try storedNoteEntriesUnlocked().map { entry in
-                try loadNoteUnlocked(from: entry.directoryURL, folderPath: entry.folderPath)
+            var skipped: [UnreadableNote] = []
+            for url in try legacyFlatMarkdownFilesUnlocked() {
+                // Still here after the migration, so it could not be read.
+                skipped.append(UnreadableNote(path: url.lastPathComponent, reason: CocoaError(.fileReadCorruptFile).localizedDescription))
             }
+            let entries = try storedNoteEntriesUnlocked { path, error in
+                skipped.append(UnreadableNote(path: path, reason: error.localizedDescription))
+            }
+            let notes = entries.compactMap { entry -> Note? in
+                do {
+                    return try loadNoteUnlocked(from: entry.directoryURL, folderPath: entry.folderPath)
+                } catch {
+                    skipped.append(UnreadableNote(
+                        path: Self.joinedFolderPath(parent: entry.folderPath, child: entry.directoryURL.lastPathComponent),
+                        reason: error.localizedDescription,
+                    ))
+                    return nil
+                }
+            }
+            unreadable = skipped.sorted { $0.path < $1.path }
             let deduplicated = try resolveDuplicateIDsUnlocked(notes)
             for note in deduplicated {
-                try repairShowcaseImageUnlockedIfNeeded(for: note)
+                // A missing picture is no reason to hide the notes, in a
+                // folder that is read-only for example.
+                try? repairShowcaseImageUnlockedIfNeeded(for: note)
             }
             return deduplicated.sorted {
                 if $0.createdAt == $1.createdAt {
@@ -365,8 +406,19 @@ public final class NotesRepository: @unchecked Sendable {
             try walkNoteDirectoriesUnlocked(at: folderURL, folderPath: trimmed) { url, parentFolder in
                 notesToTrash.append((url, parentFolder))
             }
-            for (noteDirURL, parentFolder) in notesToTrash {
-                let note = try loadNoteUnlocked(from: noteDirURL, folderPath: parentFolder)
+            // Read all of them first: a note that cannot be read cannot be
+            // restored either, so the folder then stays as it is.
+            let notes = try notesToTrash.map { noteDirURL, parentFolder in
+                do {
+                    return try loadNoteUnlocked(from: noteDirURL, folderPath: parentFolder)
+                } catch {
+                    let path = Self.joinedFolderPath(parent: parentFolder, child: noteDirURL.lastPathComponent)
+                    throw CocoaError(.fileReadCorruptFile, userInfo: [
+                        NSLocalizedDescriptionKey: "\(path): \(error.localizedDescription)",
+                    ])
+                }
+            }
+            for note in notes {
                 try moveToTrashUnlocked(note: note)
             }
             // Wipe whatever is left of the folder tree (sub-folders
@@ -467,14 +519,12 @@ public final class NotesRepository: @unchecked Sendable {
     ) throws -> NoteExportOutcome {
         try queue.sync { () throws -> NoteExportOutcome in
             let directory = destinationURL.deletingLastPathComponent()
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            try note.content.data(using: .utf8)?.write(to: destinationURL, options: .atomic)
-
             let sourceAssetsURL = noteAssetsDirectoryURL(for: note)
             let sourceFiles = directoryContainsFilesUnlocked(at: sourceAssetsURL)
                 ? (try? recursiveRegularFilesUnlocked(in: sourceAssetsURL)) ?? []
                 : []
             guard !sourceFiles.isEmpty else {
+                try writeExportedMarkdownUnlocked(note, to: destinationURL)
                 return NoteExportOutcome(
                     markdownURL: destinationURL,
                     assetsDestinationURL: nil,
@@ -489,10 +539,12 @@ public final class NotesRepository: @unchecked Sendable {
             let destinationExists = fileManager.fileExists(
                 atPath: destinationAssetsURL.path(percentEncoded: false),
             )
+            // Before anything is written: the user may still say no.
             if destinationExists, case .fail = assetsCollision {
                 throw NoteExportError.assetsDestinationExists(destinationAssetsURL)
             }
 
+            try writeExportedMarkdownUnlocked(note, to: destinationURL)
             let copied = try copyAssetsForExportUnlocked(
                 files: sourceFiles,
                 from: sourceAssetsURL,
@@ -504,6 +556,11 @@ public final class NotesRepository: @unchecked Sendable {
                 assetsCopied: copied,
             )
         }
+    }
+
+    private func writeExportedMarkdownUnlocked(_ note: Note, to destinationURL: URL) throws {
+        try fileManager.createDirectory(at: destinationURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(note.content.utf8).write(to: destinationURL, options: .atomic)
     }
 
     public func hasExportableAssets(note: Note) -> Bool {
@@ -779,14 +836,14 @@ public final class NotesRepository: @unchecked Sendable {
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [],
         )
-        return try children
+        return children
             .filter(\.hasDirectoryPath)
             .compactMap { url -> Note? in
                 let noteFile = url.appendingPathComponent(Self.noteFilename, isDirectory: false)
                 guard fileManager.fileExists(atPath: noteFile.path(percentEncoded: false)) else {
                     return nil
                 }
-                return try loadNoteUnlocked(from: url, folderPath: "")
+                return try? loadNoteUnlocked(from: url, folderPath: "")
             }
             .sorted { ($0.deletedAt ?? Date.distantPast) > ($1.deletedAt ?? Date.distantPast) }
     }
@@ -887,8 +944,10 @@ public final class NotesRepository: @unchecked Sendable {
             guard fileManager.fileExists(atPath: metadataURL.path(percentEncoded: false)) else {
                 continue
             }
-            let data = try Data(contentsOf: metadataURL)
-            let metadata = try metadataDecoder.decode(StoredNoteMetadata.self, from: data)
+            // Of unknown age when damaged, so it stays.
+            guard let data = try? Data(contentsOf: metadataURL),
+                  let metadata = try? metadataDecoder.decode(StoredNoteMetadata.self, from: data)
+            else { continue }
             if metadata.deletedAt == nil {
                 // Legacy entry with no timestamp — stamp with `now`
                 // so the next sweep can age it out.
@@ -1103,7 +1162,8 @@ public final class NotesRepository: @unchecked Sendable {
         )
 
         for legacyMarkdownFile in legacyMarkdownFiles {
-            var note = try loadLegacyNoteUnlocked(from: legacyMarkdownFile)
+            // One that cannot be read stays where it is.
+            guard var note = try? loadLegacyNoteUnlocked(from: legacyMarkdownFile) else { continue }
             note = migratedLegacyNote(note, legacyShowcaseAssetURL: legacyShowcaseAssetURL)
             try persistUnlocked(note)
             try copyLegacyShowcaseAssetUnlockedIfNeeded(from: legacyShowcaseAssetURL, to: note)
@@ -1133,9 +1193,15 @@ public final class NotesRepository: @unchecked Sendable {
         let folderPath: String
     }
 
-    private func storedNoteEntriesUnlocked() throws -> [StoredNoteEntry] {
+    private func storedNoteEntriesUnlocked(
+        onUnreadableFolder: @escaping (String, any Error) -> Void = { _, _ in },
+    ) throws -> [StoredNoteEntry] {
         var entries: [StoredNoteEntry] = []
-        try walkNoteDirectoriesUnlocked(at: notesDirectory, folderPath: "") { url, folderPath in
+        try walkNoteDirectoriesUnlocked(
+            at: notesDirectory,
+            folderPath: "",
+            onUnreadableFolder: onUnreadableFolder,
+        ) { url, folderPath in
             entries.append(StoredNoteEntry(directoryURL: url, folderPath: folderPath))
         }
         return entries
@@ -1149,9 +1215,11 @@ public final class NotesRepository: @unchecked Sendable {
         return folders
     }
 
+    /// Without `onUnreadableFolder`, a folder that cannot be listed is an error.
     private func walkNoteDirectoriesUnlocked(
         at directoryURL: URL,
         folderPath: String,
+        onUnreadableFolder: ((String, any Error) -> Void)? = nil,
         visit: (URL, String) -> Void,
     ) throws {
         let children = try fileManager.contentsOfDirectory(
@@ -1165,7 +1233,17 @@ public final class NotesRepository: @unchecked Sendable {
                 visit(child, folderPath)
             } else {
                 let subPath = Self.joinedFolderPath(parent: folderPath, child: child.lastPathComponent)
-                try walkNoteDirectoriesUnlocked(at: child, folderPath: subPath, visit: visit)
+                do {
+                    try walkNoteDirectoriesUnlocked(
+                        at: child,
+                        folderPath: subPath,
+                        onUnreadableFolder: onUnreadableFolder,
+                        visit: visit,
+                    )
+                } catch {
+                    guard let onUnreadableFolder else { throw error }
+                    onUnreadableFolder(subPath, error)
+                }
             }
         }
     }
@@ -1187,7 +1265,8 @@ public final class NotesRepository: @unchecked Sendable {
             }
             let subPath = Self.joinedFolderPath(parent: folderPath, child: child.lastPathComponent)
             visit(subPath)
-            try walkFolderDirectoriesUnlocked(at: child, folderPath: subPath, visit: visit)
+            // `loadNotes` reports a folder that cannot be listed.
+            try? walkFolderDirectoriesUnlocked(at: child, folderPath: subPath, visit: visit)
         }
     }
 
@@ -1207,9 +1286,10 @@ public final class NotesRepository: @unchecked Sendable {
 
         let directoryName = noteDirectoryURL.lastPathComponent
         let directoryDerivedID = UUID(uuidString: directoryName)
-        let id = metadata?.id ?? directoryDerivedID ?? UUID()
+        let id = metadata?.id ?? directoryDerivedID ?? Self.stableID(forDirectoryNamed: directoryName)
         let createdAt = metadata?.createdAt
             ?? (markdownAttributes[.creationDate] as? Date)
+            ?? (markdownAttributes[.modificationDate] as? Date)
             ?? Date()
         let markdownUpdatedAt = (markdownAttributes[.modificationDate] as? Date) ?? createdAt
         let updatedAt = max(metadata?.updatedAt ?? createdAt, markdownUpdatedAt)
@@ -1300,7 +1380,8 @@ public final class NotesRepository: @unchecked Sendable {
     private func pruneStagedOrphanedAssetsUnlocked() throws {
         guard fileManager.fileExists(atPath: notesDirectory.path(percentEncoded: false)) else { return }
         for entry in try storedNoteEntriesUnlocked() {
-            try pruneStagedOrphanedAssetsUnlocked(in: entry.directoryURL)
+            // Nothing is deleted for a note whose text cannot be read.
+            try? pruneStagedOrphanedAssetsUnlocked(in: entry.directoryURL)
         }
     }
 
@@ -1779,6 +1860,21 @@ public final class NotesRepository: @unchecked Sendable {
             }
             index += 1
         }
+    }
+
+    /// The ID of a note put into the library by hand, under a name of its own:
+    /// the same on every load, until saving writes it down.
+    private static func stableID(forDirectoryNamed name: String) -> UUID {
+        let normalized = name.precomposedStringWithCanonicalMapping
+        let high = hashing(normalized.utf8, into: 14_695_981_039_346_656_037)
+        let low = hashing(normalized.utf8, into: high)
+        var bytes = [high, low].flatMap { word in (0 ..< 8).map { UInt8(truncatingIfNeeded: word >> (56 - $0 * 8)) } }
+        bytes[6] = bytes[6] & 0x0F | 0x80 // version 8: custom
+        bytes[8] = bytes[8] & 0x3F | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
     }
 
     private static func id(fromLegacyFilename filename: String) -> UUID {
