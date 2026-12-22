@@ -47,7 +47,7 @@ public enum MarkdownLinkPaste {
         var lineStart = textBefore.startIndex
 
         while lineStart < textBefore.endIndex {
-            let lineEnd = textBefore[lineStart...].firstIndex(of: "\n") ?? textBefore.endIndex
+            let lineEnd = textBefore[lineStart...].firstIndex(where: \.isLineBreak) ?? textBefore.endIndex
             let line = textBefore[lineStart..<lineEnd]
             let trimmedLeading = line.drop(while: { $0 == " " || $0 == "\t" })
             if trimmedLeading.hasPrefix("```") {

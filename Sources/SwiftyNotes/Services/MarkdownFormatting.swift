@@ -220,7 +220,8 @@ enum MarkdownFormatting {
         selection: Range<Int>,
     ) -> MarkdownFormattingEdit {
         let selectedText = substring(in: text, range: selection)
-        if let unwrappedText = unwrapCode(selectedText) {
+        let lineBreak = text.preferredLineBreak
+        if let unwrappedText = unwrapCode(selectedText, lineBreak: lineBreak) {
             return MarkdownFormattingEdit(
                 replacementRange: selection,
                 replacementText: unwrappedText,
@@ -228,8 +229,8 @@ enum MarkdownFormatting {
             )
         }
 
-        if selectedText.contains("\n") {
-            let replacementText = "```\n\(selectedText)\n```"
+        if selectedText.contains(where: \.isLineBreak) {
+            let replacementText = "```\(lineBreak)\(selectedText)\(lineBreak)```"
             return MarkdownFormattingEdit(
                 replacementRange: selection,
                 replacementText: replacementText,
@@ -269,7 +270,7 @@ enum MarkdownFormatting {
     ) -> MarkdownFormattingEdit {
         let lineRange = linesCovered(by: selection, in: text)
         let block = substring(in: text, range: lineRange)
-        let lines = block.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let lines = block.split(omittingEmptySubsequences: false, whereSeparator: \.isLineBreak).map(String.init)
         let parsedLines = lines.map(parseBlockLine)
         let shouldRemove = parsedLines.allSatisfy { line in
             matches(action: action, line: line)
@@ -277,7 +278,7 @@ enum MarkdownFormatting {
 
         let replacementLines = parsedLines.enumerated().map { index, line in
             transform(line: line, action: action, index: index, shouldRemove: shouldRemove)
-        }.joined(separator: "\n")
+        }.joined(separator: text.preferredLineBreak)
         return MarkdownFormattingEdit(
             replacementRange: lineRange,
             replacementText: replacementLines,
@@ -299,13 +300,13 @@ enum MarkdownFormatting {
         let clamped = max(0, min(offset, text.count))
         let endIndex = index(at: clamped, in: text)
         let prefix = text[..<endIndex]
-        return (prefix.lastIndex(of: "\n").map { text.distance(from: text.startIndex, to: text.index(after: $0)) }) ?? 0
+        return (prefix.lastIndex(where: \.isLineBreak).map { text.distance(from: text.startIndex, to: text.index(after: $0)) }) ?? 0
     }
 
     private static func lineEnd(containing offset: Int, in text: String) -> Int {
         let clamped = max(0, min(offset, text.count))
         let startIndex = index(at: clamped, in: text)
-        guard let newlineIndex = text[startIndex...].firstIndex(of: "\n") else {
+        guard let newlineIndex = text[startIndex...].firstIndex(where: \.isLineBreak) else {
             return text.count
         }
         return text.distance(from: text.startIndex, to: newlineIndex)
@@ -344,8 +345,8 @@ enum MarkdownFormatting {
         return String(text.dropFirst(prefix.count).dropLast(suffix.count))
     }
 
-    private static func unwrapCode(_ text: String) -> String? {
-        if text.hasPrefix("```\n"), text.hasSuffix("\n```"), text.count >= 8 {
+    private static func unwrapCode(_ text: String, lineBreak: String) -> String? {
+        if text.hasPrefix("```\(lineBreak)"), text.hasSuffix("\(lineBreak)```"), text.count >= 8 {
             return String(text.dropFirst(4).dropLast(4))
         }
         return unwrapInline(text, prefix: "`", suffix: "`")

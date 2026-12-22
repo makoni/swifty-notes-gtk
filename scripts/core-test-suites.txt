@@ -3,6 +3,7 @@ CLICommandTests
 CLITests
 ExtractorTests
 GObjectWeakReferenceTests
+HostileNoteTests
 LanguageSwitchingTests
 LocalizationCatalogTests
 LocalizationTests

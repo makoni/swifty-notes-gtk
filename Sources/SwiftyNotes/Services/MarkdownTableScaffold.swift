@@ -133,9 +133,10 @@ enum MarkdownTableScaffold {
         let clampedCursor = max(0, min(cursor, text.count))
         let onBlankLine = isCursorOnBlankLine(in: text, at: clampedCursor)
 
-        let leadingNewlines = onBlankLine ? "" : "\n"
-        let trailingNewlines = onBlankLine ? "\n" : "\n\n"
-        let replacement = leadingNewlines + scaffold + trailingNewlines
+        let lineBreak = text.preferredLineBreak
+        let leadingNewlines = onBlankLine ? "" : lineBreak
+        let trailingNewlines = onBlankLine ? lineBreak : lineBreak + lineBreak
+        let replacement = leadingNewlines + scaffold.replacingOccurrences(of: "\n", with: lineBreak) + trailingNewlines
 
         // Compute the absolute range that selects the first column header
         // placeholder so the user can overwrite "Column 1" on the spot.
@@ -161,12 +162,12 @@ enum MarkdownTableScaffold {
         // Walk backwards to the start of the current line.
         let characters = Array(text)
         var lineStart = cursor
-        while lineStart > 0, characters[lineStart - 1] != "\n" {
+        while lineStart > 0, !characters[lineStart - 1].isLineBreak {
             lineStart -= 1
         }
         // Walk forward to the end of the current line.
         var lineEnd = cursor
-        while lineEnd < characters.count, characters[lineEnd] != "\n" {
+        while lineEnd < characters.count, !characters[lineEnd].isLineBreak {
             lineEnd += 1
         }
         let line = String(characters[lineStart ..< lineEnd])

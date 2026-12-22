@@ -12,6 +12,9 @@ struct HTMLSubsetParser {
     func parse(_ html: String) -> [HTMLNode] {
         let root = HTMLNode.element(name: "root", attributes: [:])
         var stack: [HTMLNode] = [root]
+        // Raw HTML nests without the Markdown parser's knowledge. Deeper
+        // elements become siblings: everything that walks the tree recurses.
+        let maximumDepth = MarkdownDocumentParser.maximumDepth * 2
         var index = html.startIndex
 
         while index < html.endIndex {
@@ -24,7 +27,7 @@ struct HTMLSubsetParser {
                         case .opening:
                             let node = HTMLNode.element(name: tag.name, attributes: tag.attributes)
                             stack[stack.count - 1].children.append(node)
-                            if !tag.selfClosing {
+                            if !tag.selfClosing, stack.count < maximumDepth {
                                 stack.append(node)
                             }
                         case .closing:

@@ -2900,6 +2900,7 @@ final class MarkdownPreview {
 
     private func loadBlockImage(at localURL: URL, into picture: Picture, clamp: Clamp) {
         if isAnimatedGIF(localURL),
+           PreviewImagePaintableLoader.isLoadableFile(localURL),
            let player = PreviewAnimatedImagePlayer(
                localURL: localURL,
                picture: picture,

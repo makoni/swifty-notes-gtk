@@ -699,15 +699,16 @@ enum MathSpanExtractor {
 
     private struct LineBounds {
         let start: Int       // first scalar of the line content
-        let contentEnd: Int  // index of the line's trailing \n (or count)
-        let end: Int         // contentEnd + 1 (or count)
+        let contentEnd: Int  // index of the line's trailing \n or \r\n (or count)
+        let end: Int         // first scalar of the next line (or count)
     }
 
     private static func lineBounds(_ scalars: [Unicode.Scalar]) -> [LineBounds] {
         var lines: [LineBounds] = []
         var start = 0
         for i in scalars.indices where scalars[i].value == 0x0A {
-            lines.append(LineBounds(start: start, contentEnd: i, end: i + 1))
+            let hasCarriageReturn = i > start && scalars[i - 1].value == 0x0D
+            lines.append(LineBounds(start: start, contentEnd: hasCarriageReturn ? i - 1 : i, end: i + 1))
             start = i + 1
         }
         lines.append(LineBounds(start: start, contentEnd: scalars.count, end: scalars.count))

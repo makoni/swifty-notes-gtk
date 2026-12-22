@@ -22,7 +22,7 @@ enum MarkdownListContinuation {
         }
 
         guard let item = parseListItem(caretLineText) else { return nil }
-        return listEdit(item: item, line: caretLineText, lineRange: caretLine, caret: caret, softBreak: softBreak)
+        return listEdit(item: item, line: caretLineText, lineRange: caretLine, caret: caret, softBreak: softBreak, lineBreak: text.preferredLineBreak)
     }
 
     // MARK: - Lists and quotes
@@ -44,6 +44,7 @@ enum MarkdownListContinuation {
         lineRange: Range<Int>,
         caret: Int,
         softBreak: Bool,
+        lineBreak: String,
     ) -> MarkdownFormattingEdit? {
         let lineStart = lineRange.lowerBound
 
@@ -62,7 +63,7 @@ enum MarkdownListContinuation {
         guard column > item.marker.count else { return nil }
 
         let prefix = softBreak ? item.softPrefix : item.newMarker
-        let replacementText = String(line.prefix(column)) + "\n" + prefix + String(line.dropFirst(column))
+        let replacementText = String(line.prefix(column)) + lineBreak + prefix + String(line.dropFirst(column))
         let selectedCaret = lineStart + column + 1 + prefix.count
         return MarkdownFormattingEdit(
             replacementRange: lineRange,
@@ -84,7 +85,9 @@ enum MarkdownListContinuation {
         }
 
         if let match = rest.wholeMatch(of: /^(\d+)([.)]) (.*)$/) {
-            guard let number = Int(String(match.1)) else { return nil }
+            // Longer numbers are not list markers in CommonMark, and one of
+            // them is `Int.max`, which cannot be counted up.
+            guard match.1.count <= 9, let number = Int(String(match.1)) else { return nil }
             let delimiter = String(match.2)
             let fullMarker = marker + String(match.1) + delimiter + " "
             return ListItem(
@@ -158,7 +161,7 @@ enum MarkdownListContinuation {
         // The row is not split: the caret stays where the new row's first
         // cell starts, after the first `| `.
         let newRow = "|" + String(repeating: "  |", count: cells.count)
-        let replacementText = caretLineText + "\n" + newRow
+        let replacementText = caretLineText + text.preferredLineBreak + newRow
         let selectedCaret = lineStart + caretLineText.count + "\n| ".count
         return MarkdownFormattingEdit(
             replacementRange: caretLine,
@@ -213,7 +216,7 @@ enum MarkdownListContinuation {
         var start = 0
         var offset = 0
         for character in text {
-            if character == "\n" {
+            if character.isLineBreak {
                 ranges.append(start ..< offset)
                 start = offset + 1
             }

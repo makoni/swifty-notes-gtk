@@ -17,6 +17,10 @@ enum PreviewImagePaintableLoader {
         // pick up any raster format the host registered (PNG, JPEG, WebP,
         // GIF, TIFF, BMP). SVG/SVGZ still takes the filename path — GTK
         // rasterizes it lazily via the `GFile` side of the Picture.
+        guard isLoadableFile(localURL) else {
+            completion?()
+            return
+        }
         let ext = localURL.pathExtension.lowercased()
         let isSVG = (ext == "svg" || ext == "svgz")
         let filesystemPath = localURL.path(percentEncoded: false)
@@ -36,6 +40,20 @@ enum PreviewImagePaintableLoader {
         completion?()
     }
 
+    /// Whether the file can be read to its end. A device such as `/dev/zero`
+    /// has none, and neither GdkPixbuf nor GTK sets a limit of its own; a pipe
+    /// would block the main thread until somebody writes to it.
+    static func isLoadableFile(_ localURL: URL) -> Bool {
+        let path = localURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return true }
+        return attributes[.type] as? FileAttributeType == .typeRegular
+            && (attributes[.size] as? NSNumber)?.int64Value ?? 0 <= maximumFileSize
+    }
+
+    private static let maximumFileSize: Int64 = 256 << 20
+    /// Wider than any real badge; GTK counts sizes in `Int32`.
+    private static let maximumScaledWidth = 10000.0
+
     static func scaledWidth(
         intrinsicWidth: Double,
         intrinsicHeight: Double,
@@ -44,24 +62,32 @@ enum PreviewImagePaintableLoader {
         guard intrinsicWidth > 0, intrinsicHeight > 0, preferredHeight > 0 else {
             return nil
         }
-        return max(Int((Double(preferredHeight) * intrinsicWidth / intrinsicHeight).rounded()), 1)
+        let width = Double(preferredHeight) * intrinsicWidth / intrinsicHeight
+        guard width.isFinite else { return nil }
+        return max(Int(min(width, maximumScaledWidth).rounded()), 1)
     }
 }
 
 extension PreviewImagePaintableLoader {
+    /// Far beyond any drawing, and small enough for the layout arithmetic.
+    private static let maximumSVGDimension = 100_000.0
+
     /// Parses `width` / `height` attributes from the first 4 KB of an SVG
     /// file. Returns `nil` for non-SVG paths or when either attribute is
-    /// missing. Used as a layout fallback when GTK's built-in SVG loader
+    /// missing or absurdly large. Used as a layout fallback when GTK's built-in SVG loader
     /// reports the wrong intrinsic size (some glycin / pixbuf loader
     /// versions return a square default ignoring the `width`/`height`
     /// attributes even when both are present).
     static func svgDimensions(from localURL: URL) -> (width: Double, height: Double)? {
         let ext = localURL.pathExtension.lowercased()
         guard ext == "svg" || ext == "svgz",
-              let data = try? Data(contentsOf: localURL),
-              let content = String(data: data.prefix(4096), encoding: .utf8),
+              isLoadableFile(localURL),
+              let handle = try? FileHandle(forReadingFrom: localURL),
+              let data = try? handle.read(upToCount: 4096),
+              case let content = String(decoding: data, as: UTF8.self),
               let width = extractSVGDimension(named: "width", from: content),
-              let height = extractSVGDimension(named: "height", from: content)
+              let height = extractSVGDimension(named: "height", from: content),
+              width <= maximumSVGDimension, height <= maximumSVGDimension
         else {
             return nil
         }

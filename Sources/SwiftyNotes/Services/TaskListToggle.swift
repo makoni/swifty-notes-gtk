@@ -18,7 +18,7 @@ public enum TaskListToggle {
     public static func toggle(in markdown: String, atTaskIndex target: Int) -> String {
         let taskLines = taskItemLines(in: markdown)
         guard taskLines.indices.contains(target) else { return markdown }
-        var lines = markdown.components(separatedBy: "\n")
+        var lines = markdown.sourceLines
         let lineIndex = taskLines[target]
         guard lines.indices.contains(lineIndex),
               let markerRange = taskMarkerRange(in: lines[lineIndex])
@@ -33,7 +33,10 @@ public enum TaskListToggle {
     /// task-shaped line inside `$$…$$` is not counted; the extraction keeps
     /// the line structure, so the numbers are lines of `markdown` itself.
     static func taskItemLines(in markdown: String) -> [Int] {
-        taskItemLines(in: Document(parsing: MathSpanExtractor.extract(from: markdown).markdown))
+        guard let document = MarkdownDocumentParser.document(
+            parsing: MathSpanExtractor.extract(from: markdown).markdown,
+        ) else { return [] }
+        return taskItemLines(in: document)
     }
 
     /// The same, for a document the caller has already parsed.

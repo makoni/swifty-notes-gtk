@@ -35,12 +35,20 @@ enum OutlineReorder {
             break
         }
 
+        guard sourceStart >= 1, sourceEnd >= sourceStart else { return nil }
+
         // Drop target lives inside the source range — would be self-
         // overlap.
         if (sourceStart...sourceEnd).contains(target.line) { return nil }
 
-        let lines = markdown.components(separatedBy: "\n")
-        guard sourceStart >= 1, sourceEnd >= sourceStart, sourceEnd <= lines.count else { return nil }
+        var lines = markdown.sourceLines
+        guard sourceEnd <= lines.count else { return nil }
+        // The last line has no line break of its own to carry along, so with
+        // `\r\n` its `\r` has to go to whichever line ends up last.
+        let endsLinesWithCarriageReturn = markdown.preferredLineBreak == "\r\n"
+        if endsLinesWithCarriageReturn {
+            lines[lines.count - 1] += "\r"
+        }
         guard target.line >= 1, target.line <= lines.count else { return nil }
 
         let sourceSlice = Array(lines[(sourceStart - 1)...(sourceEnd - 1)])
@@ -55,6 +63,9 @@ enum OutlineReorder {
         // Insert at 0-based index `targetNewLine - 1`.
         let insertionIndex = max(0, min(targetNewLine - 1, withoutSource.count))
         withoutSource.insert(contentsOf: sourceSlice, at: insertionIndex)
+        if endsLinesWithCarriageReturn, let last = withoutSource.last, last.hasSuffix("\r") {
+            withoutSource[withoutSource.count - 1].removeLast()
+        }
         return withoutSource.joined(separator: "\n")
     }
 
@@ -63,6 +74,6 @@ enum OutlineReorder {
     /// `"a\nb"` → 2; `"a\nb\n"` → 3 (matches the way swift-markdown
     /// reports `range.lowerBound.line`).
     private static func totalLines(in markdown: String) -> Int {
-        markdown.components(separatedBy: "\n").count
+        markdown.sourceLines.count
     }
 }

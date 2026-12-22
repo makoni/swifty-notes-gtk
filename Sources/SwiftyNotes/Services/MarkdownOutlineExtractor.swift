@@ -89,7 +89,7 @@ enum MarkdownOutlineExtractor {
         // Parse the source with its math cut out (line numbers unchanged), as
         // the renderer does: a `#` line or setext underline inside `$$…$$` is
         // TeX, not a heading.
-        let document = Document(parsing: extraction.markdown)
+        guard let document = MarkdownDocumentParser.document(parsing: extraction.markdown) else { return [] }
         var headings: [SourceHeading] = []
         for child in document.children {
             collectHeadings(from: child, into: &headings)

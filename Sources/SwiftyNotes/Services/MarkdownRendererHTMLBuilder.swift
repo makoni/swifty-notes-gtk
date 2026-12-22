@@ -58,11 +58,19 @@ final class HTMLPreviewDocumentBuilder {
         // mangles TeX (`$x^*$` emphasis, `\{` → `{`, `\\` → `\`). The
         // extracted source keeps its line structure, so the line-based
         // scanners below (task lists, list metadata) still line up.
-        let source = extraction.markdown
-        mathSpans = extraction.spans
+        let source = extraction.markdown.normalizingLineBreaks
+        mathSpans = extraction.spans.map { span in
+            guard span.tex.utf8.contains(UInt8(ascii: "\r")) else { return span }
+            let tex = span.tex.replacingOccurrences(of: "\r\n", with: span.isDisplay ? "\n" : " ")
+            return MathSpan(tex: tex.replacingOccurrences(of: "\r", with: ""), isDisplay: span.isDisplay)
+        }
+        guard let document = MarkdownDocumentParser.document(parsing: source) else {
+            // Nested too deeply to walk. Its text as it is written still beats
+            // an empty pane.
+            return restoringMathSpans(in: [.paragraph(.plain(source))])
+        }
         listItemMetadata = collectListItemMetadata(from: source)
         listItemMetadataCursor = 0
-        let document = Document(parsing: source)
         let sourceTaskCount = TaskListToggle.taskItemLines(in: document).count
         taskCheckboxCursor = 0
         let html = HTMLFormatter.format(document)
@@ -177,7 +185,9 @@ final class HTMLPreviewDocumentBuilder {
         guard punct == "." || punct == ")" else { return nil }
         let afterPunct = trimmed.index(after: index)
         guard afterPunct < trimmed.endIndex, trimmed[afterPunct] == " " else { return nil }
-        return Int(String(trimmed[trimmed.startIndex..<index])).map { .ordered($0) }
+        let digits = trimmed[trimmed.startIndex..<index]
+        guard digits.count <= 9 else { return nil }
+        return Int(String(digits)).map { .ordered($0) }
     }
 
     private func consumeNextListItemMetadata() -> ListItemMeta {
@@ -242,7 +252,7 @@ final class HTMLPreviewDocumentBuilder {
             case "ul":
                 return listBlocks(from: children, listDepth: listDepth, ordered: false, startIndex: 1)
             case "ol":
-                let start = Int(attributes["start"] ?? "") ?? 1
+                let start = Self.listStart(attributes["start"])
                 return listBlocks(from: children, listDepth: listDepth, ordered: true, startIndex: start)
             case "table":
                 return tableBlock(from: children)
@@ -263,6 +273,13 @@ final class HTMLPreviewDocumentBuilder {
                 return blocks(from: children, listDepth: listDepth)
             }
         }
+    }
+
+    /// Where an ordered list starts. CommonMark allows nine digits; raw HTML
+    /// can say anything, `Int.max` included, which cannot be counted up.
+    private static func listStart(_ attribute: String?) -> Int {
+        guard let start = attribute.flatMap({ Int($0) }), (-999_999_999 ... 999_999_999).contains(start) else { return 1 }
+        return start
     }
 
     func listBlocks(from nodes: [HTMLNode], listDepth: Int, ordered: Bool, startIndex: Int) -> [RenderedBlock] {
@@ -309,7 +326,7 @@ final class HTMLPreviewDocumentBuilder {
                 case "ul":
                     nestedBlocks.append(contentsOf: listBlocks(from: child.children, listDepth: listDepth + 1, ordered: false, startIndex: 1))
                 case "ol":
-                    let nestedStart = Int(child.attributes["start"] ?? "") ?? 1
+                    let nestedStart = Self.listStart(child.attributes["start"])
                     nestedBlocks.append(contentsOf: listBlocks(from: child.children, listDepth: listDepth + 1, ordered: true, startIndex: nestedStart))
                 case nil:
                     // Skip pure-whitespace text nodes between sibling
@@ -968,7 +985,8 @@ final class HTMLPreviewDocumentBuilder {
 
     func markdownImages(from markdown: String) -> [MarkdownImageMetadata] {
         var collector = MarkdownImageCollector()
-        collector.visit(Document(parsing: markdown))
+        guard let document = MarkdownDocumentParser.document(parsing: markdown) else { return [] }
+        collector.visit(document)
         return collector.images
     }
 

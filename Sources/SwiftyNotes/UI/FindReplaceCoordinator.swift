@@ -189,7 +189,7 @@ final class FindReplaceCoordinator {
         let selection = editor.buffer.selectedRange
         if !selection.isEmpty,
            let selected = Self.substring(of: editor.buffer.text, scalarOffsets: selection),
-           !selected.contains("\n") {
+           !selected.contains(where: \.isLineBreak) {
             bar.query = selected
             return
         }
