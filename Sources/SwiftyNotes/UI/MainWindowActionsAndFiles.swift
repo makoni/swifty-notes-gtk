@@ -348,6 +348,7 @@ extension MainWindow {
             clipboardText: clipboardText,
             selectedText: selectedText,
             isInCodeContext: inCode,
+            isLinkDestination: MarkdownLinkPaste.isLinkDestination(textBefore: textBefore, textAfter: textAfterSelection()),
         )
         let textToInsert: String
         switch action {
@@ -359,10 +360,17 @@ extension MainWindow {
         // Replicate GTK's default behaviour of replacing any active
         // selection on paste — we fully own this branch now.
         let selectionRange = editor.buffer.selectedRange
+        editor.buffer.beginUserAction()
         if !selectionRange.isEmpty {
             editor.buffer.delete(range: selectionRange)
         }
         editor.buffer.insertAtCursor(textToInsert)
+        editor.buffer.endUserAction()
+    }
+
+    private func textAfterSelection() -> String {
+        let fullText = editor.buffer.text
+        return String(fullText.unicodeScalars[fullText.index(atTextBufferOffset: editor.buffer.selectedRange.upperBound)...])
     }
 
     func importDroppedImages(from sourceURLs: [URL]) throws {

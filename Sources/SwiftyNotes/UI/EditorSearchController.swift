@@ -1,4 +1,5 @@
 import Adwaita
+import CAdwaita
 import CSpelling
 import Foundation
 
@@ -31,13 +32,16 @@ final class EditorSearchController {
     private var lastQuery: String = ""
     private var lastOptions: SearchOptions = .init()
 
-    /// Cached match ranges in document order. Indices into
-    /// `buffer.text`. Invalidated by the buffer-change handler.
-    private var matches: [Range<String.Index>] = []
+    /// Cached matches in document order. Invalidated by the buffer-change
+    /// handler.
+    private var matches: [MarkdownSearchEngine.EditorMatch] = []
     /// 0-based index into ``matches`` for the currently highlighted
     /// match. `nil` when no match is active (empty query, no hits,
     /// or just-cleared state).
     private var activeIndex: Int?
+    /// Where the active match is. GTK moves the marks along with the text, so
+    /// an edit elsewhere does not make another match the active one.
+    private var activeMarks: (start: UnsafeMutablePointer<GtkTextMark>, end: UnsafeMutablePointer<GtkTextMark>)?
 
     /// Raw pointers to the two GtkTextTags we maintain on the
     /// editor buffer for the find bar. Created lazily via the
@@ -119,19 +123,44 @@ final class EditorSearchController {
     }
 
     private func recomputeMatches() {
-        let text = buffer.text
-        matches = MarkdownSearchEngine.matches(
-            in: text,
-            query: lastQuery,
-            options: lastOptions,
-        )
-        // If we had an active match before the edit, try to keep
-        // it pinned. Otherwise the existing index might point past
-        // the end of the new matches array.
-        if let active = activeIndex, active >= matches.count {
-            activeIndex = matches.isEmpty ? nil : matches.count - 1
+        matches = MarkdownSearchEngine.editorMatches(in: buffer.text, query: lastQuery, options: lastOptions)
+        if activeIndex != nil {
+            // None when the edit changed the match itself.
+            let marked = activeMarkedRange()
+            activeIndex = matches.firstIndex { $0.range == marked }
         }
         applyHighlightTags()
+    }
+
+    private var bufferPointer: UnsafeMutablePointer<GtkTextBuffer> {
+        UnsafeMutablePointer<GtkTextBuffer>(buffer.opaquePointer)
+    }
+
+    private func markActive(_ range: Range<Int>) {
+        var start = GtkTextIter()
+        var end = GtkTextIter()
+        gtk_text_buffer_get_iter_at_offset(bufferPointer, &start, Int32(range.lowerBound))
+        gtk_text_buffer_get_iter_at_offset(bufferPointer, &end, Int32(range.upperBound))
+        if let activeMarks {
+            gtk_text_buffer_move_mark(bufferPointer, activeMarks.start, &start)
+            gtk_text_buffer_move_mark(bufferPointer, activeMarks.end, &end)
+        } else if let startMark = gtk_text_buffer_create_mark(bufferPointer, nil, &start, 0),
+                  let endMark = gtk_text_buffer_create_mark(bufferPointer, nil, &end, 1)
+        {
+            // Text typed right at either edge stays outside.
+            activeMarks = (startMark, endMark)
+        }
+    }
+
+    private func activeMarkedRange() -> Range<Int>? {
+        guard let activeMarks else { return nil }
+        var start = GtkTextIter()
+        var end = GtkTextIter()
+        gtk_text_buffer_get_iter_at_mark(bufferPointer, &start, activeMarks.start)
+        gtk_text_buffer_get_iter_at_mark(bufferPointer, &end, activeMarks.end)
+        let lower = Int(gtk_text_iter_get_offset(&start))
+        let upper = Int(gtk_text_iter_get_offset(&end))
+        return lower < upper ? lower ..< upper : nil
     }
 
     /// Re-apply the buffer-level tags so every match is visible
@@ -147,18 +176,14 @@ final class EditorSearchController {
             activeMatchTagPointer = swifty_notes_search_create_active_tag(bufferPointer)
         }
         swifty_notes_search_clear_tags(bufferPointer, matchTagPointer, activeMatchTagPointer)
-        guard !matches.isEmpty else { return }
-        let text = buffer.text
         for (index, match) in matches.enumerated() {
-            let startOffset = text.textBufferOffset(of: match.lowerBound)
-            let endOffset = text.textBufferOffset(of: match.upperBound)
             let tag = (index == activeIndex) ? activeMatchTagPointer : matchTagPointer
             guard let tag else { continue }
             swifty_notes_search_apply_tag(
                 bufferPointer,
                 tag,
-                Int32(startOffset),
-                Int32(endOffset),
+                Int32(match.range.lowerBound),
+                Int32(match.range.upperBound),
             )
         }
     }
@@ -178,7 +203,6 @@ final class EditorSearchController {
             updateBarCount()
             return
         }
-        let text = buffer.text
         let newIndex: Int
         if let active = activeIndex {
             if forward {
@@ -190,11 +214,11 @@ final class EditorSearchController {
             // First step after a query change. Pick the first match
             // at or after the cursor (forward direction) or the last
             // one at or before the cursor (backward).
-            let cursorIndex = text.index(atTextBufferOffset: buffer.selectedRange.lowerBound)
+            let cursor = buffer.selectedRange.lowerBound
             if forward {
-                newIndex = matches.firstIndex(where: { $0.lowerBound >= cursorIndex }) ?? 0
+                newIndex = matches.firstIndex(where: { $0.range.lowerBound >= cursor }) ?? 0
             } else {
-                newIndex = matches.lastIndex(where: { $0.upperBound <= cursorIndex }) ?? (matches.count - 1)
+                newIndex = matches.lastIndex(where: { $0.range.upperBound <= cursor }) ?? (matches.count - 1)
             }
         }
         activeIndex = newIndex
@@ -208,11 +232,8 @@ final class EditorSearchController {
 
     private func selectMatch(at index: Int) {
         guard matches.indices.contains(index) else { return }
-        let text = buffer.text
-        let match = matches[index]
-        let startOffset = text.textBufferOffset(of: match.lowerBound)
-        let endOffset = text.textBufferOffset(of: match.upperBound)
-        buffer.select(range: startOffset..<endOffset)
+        markActive(matches[index].range)
+        buffer.select(range: matches[index].range)
         scrollViewToCursor()
     }
 
@@ -261,25 +282,23 @@ final class EditorSearchController {
 
     /// Replace the currently active match with the bar's
     /// replacement string. In regex mode, expands `$1` / `$2` etc.
-    /// backreferences against the matched substring. No-op when
-    /// there's no active match or the bar is in read-only mode.
+    /// backreferences. Without an active match (an edit has changed it)
+    /// this goes to the next one, so the user sees what a second press
+    /// will replace. No-op when the bar is in read-only mode.
     private func replaceCurrent() {
-        guard !bar.isReadOnly,
-              let active = activeIndex,
-              matches.indices.contains(active)
-        else { return }
-        let text = buffer.text
+        guard !bar.isReadOnly, view.editable, !matches.isEmpty else { return }
+        guard let active = activeIndex, matches.indices.contains(active) else {
+            step(forward: true)
+            return
+        }
         let match = matches[active]
-        let startOffset = text.textBufferOffset(of: match.lowerBound)
-        let endOffset = text.textBufferOffset(of: match.upperBound)
-        let matchedSubstring = String(text[match])
-        let replacement = expandReplacement(for: matchedSubstring)
+        let replacement = expandReplacement(for: match, in: buffer.text as NSString)
 
         // Single user-action so undo collapses the delete + insert
         // into one step.
         buffer.beginUserAction()
-        buffer.delete(range: startOffset..<endOffset)
-        buffer.insert(replacement, at: startOffset)
+        buffer.delete(range: match.range)
+        buffer.insert(replacement, at: match.range.lowerBound)
         buffer.endUserAction()
 
         // Buffer.onChanged has already fired and recomputed
@@ -291,32 +310,40 @@ final class EditorSearchController {
         step(forward: true)
     }
 
-    /// Replace every match in document order. Reports the count via
+    /// Replace every match. Reports the count via
     /// ``onReplaceAllCompleted`` so the host window can surface a
     /// toast. No-op when there are no matches or the bar is in
     /// read-only mode.
     private func replaceAll() {
-        guard !bar.isReadOnly, view.editable, !matches.isEmpty else { return }
-        let snapshot = matches
+        guard !bar.isReadOnly, view.editable, let first = matches.first, let last = matches.last else { return }
+        let count = matches.count
         let text = buffer.text
+        let scalars = Array(text.unicodeScalars)
+        let nsText = text as NSString
+        let cursor = buffer.selectedRange.lowerBound
+        var newCursor = cursor
 
-        // Pre-compute the replacement for each match against the
-        // CURRENT buffer text, then apply them back-to-front so
-        // earlier ranges aren't shifted by later edits.
-        let replacements: [(Range<Int>, String)] = snapshot.map { range in
-            let startOffset = text.textBufferOffset(of: range.lowerBound)
-            let endOffset = text.textBufferOffset(of: range.upperBound)
-            let matchedSubstring = String(text[range])
-            let expanded = expandReplacement(for: matchedSubstring)
-            return (startOffset..<endOffset, expanded)
+        // The whole stretch from the first match to the last goes in as one
+        // edit. Every change to the buffer makes its listeners read all the
+        // text again, so an edit per match froze the app.
+        var replaced = String.UnicodeScalarView()
+        var position = first.range.lowerBound
+        for match in matches {
+            replaced.append(contentsOf: scalars[position ..< match.range.lowerBound])
+            let expansion = expandReplacement(for: match, in: nsText).unicodeScalars
+            replaced.append(contentsOf: expansion)
+            position = match.range.upperBound
+            if match.range.upperBound <= cursor {
+                newCursor += expansion.count - match.range.count
+            } else if match.range.lowerBound < cursor {
+                newCursor -= cursor - match.range.lowerBound
+            }
         }
-
         buffer.beginUserAction()
-        for (offsetRange, expanded) in replacements.reversed() {
-            buffer.delete(range: offsetRange)
-            buffer.insert(expanded, at: offsetRange.lowerBound)
-        }
+        buffer.delete(range: first.range.lowerBound ..< last.range.upperBound)
+        buffer.insert(String(replaced), at: first.range.lowerBound)
         buffer.endUserAction()
+        buffer.placeCursor(at: newCursor)
 
         // After mass replace there's nothing useful to "step to" —
         // the matches array has been invalidated and rebuilt by
@@ -324,31 +351,14 @@ final class EditorSearchController {
         // isn't left looking at a stale highlight.
         activeIndex = nil
         updateBarCount()
-        onReplaceAllCompleted?(snapshot.count)
+        onReplaceAllCompleted?(count)
     }
 
-    /// Expand the bar's replacement template against a matched
-    /// substring. In literal-search mode the template goes in
-    /// verbatim; in regex mode we re-run the compiled regex against
-    /// just the matched substring so we can call
-    /// NSRegularExpression.replacementString, which knows about
-    /// `$1` / `$2` / `$&` style references.
-    private func expandReplacement(for matchedSubstring: String) -> String {
-        let template = bar.replacement
-        guard lastOptions.regex else { return template }
-        guard let regex = MarkdownSearchEngine.compileRegex(query: lastQuery, options: lastOptions) else {
-            return template
-        }
-        let nsRange = NSRange(matchedSubstring.startIndex..<matchedSubstring.endIndex, in: matchedSubstring)
-        guard let result = regex.firstMatch(in: matchedSubstring, options: [], range: nsRange) else {
-            return template
-        }
-        return regex.replacementString(
-            for: result,
-            in: matchedSubstring,
-            offset: 0,
-            template: template,
-        )
+    /// The text that takes the place of `match`. In literal-search mode the
+    /// template goes in verbatim.
+    private func expandReplacement(for match: MarkdownSearchEngine.EditorMatch, in text: NSString) -> String {
+        guard lastOptions.regex else { return bar.replacement }
+        return MarkdownSearchEngine.expandedReplacement(bar.replacement, for: match.result, in: text)
     }
 }
 

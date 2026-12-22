@@ -199,6 +199,9 @@ final class MainWindow {
 
     var displayedNotes: [Note] = []
     var directorySnapshot = NotesDirectorySnapshot()
+    /// The note whose text and undo history the editor holds; `nil` for a
+    /// trashed note or none.
+    var editorNoteID: UUID?
     /// See ``reportUnreadableNotes()``.
     var reportedUnreadableNotes: Set<UnreadableNote> = []
     #if DEBUG
@@ -694,7 +697,16 @@ final class MainWindow {
             // path adds a programmatic write we don't want it to
             // silently rewrite the wrong note via this autosave.
             guard self.previewedTrashedNoteID == nil else { return }
-            guard let noteToSave = currentEditedNoteSnapshot() else { return }
+            guard let noteToSave = currentEditedNoteSnapshot() else {
+                if lastSaveError == nil {
+                    createNoteFromTypedText()
+                } else {
+                    autosave.scheduleSave(after: autosaveDelay) { [weak self] in
+                        self?.createNoteFromTypedText()
+                    }
+                }
+                return
+            }
             let previousTitle = state.selectedNote?.title
             state.upsert(noteToSave)
             if shouldRefreshSidebarDuringEditing(previousTitle: previousTitle, updatedNote: noteToSave) {

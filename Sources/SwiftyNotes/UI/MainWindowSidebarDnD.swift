@@ -1,12 +1,9 @@
 import Adwaita
 import Foundation
 
-/// Drag-and-drop payload encoded as a string content provider.
-///
-/// `GtkDragSource.setTextContent` is the simplest way to ship arbitrary
-/// data through GTK's clipboard plumbing. We prefix with `swiftynotes/`
-/// so unrelated text drops (e.g. dragged URLs from a browser) get
-/// rejected cleanly.
+/// Drag-and-drop payload of a sidebar row, encoded as text for
+/// `DragSource.setRowPayload(_:)`. The `swiftynotes/` prefix tells it from
+/// the heading ID of an outline row.
 enum SidebarDragPayload {
     case note(UUID)
     case folder(path: String)
@@ -88,13 +85,13 @@ extension MainWindow {
     func attachDragSource(to row: ListBoxRow, payload: SidebarDragPayload) -> DragSource {
         let source = DragSource()
         source.actions = GDK_ACTION_MOVE
-        source.setTextContent(payload.encoded)
+        source.setRowPayload(payload.encoded)
         row.addController(source)
         return source
     }
 
     private func attachDropTarget(to row: ListBoxRow, destinationFolder: String) {
-        let target = DropTarget.forText(actions: GDK_ACTION_MOVE)
+        let target = DropTarget.forRowPayload()
         target.preload = true
         target.onEnter(preferredAction: { [weak self] _, _ in
             self?.scheduleHoverExpand(folder: destinationFolder)
@@ -119,7 +116,7 @@ extension MainWindow {
         // routing them to the root ("") folder. We only attach once per
         // sidebar render; previous controllers are released along with
         // the rebuilt rows.
-        let target = DropTarget.forText(actions: GDK_ACTION_MOVE)
+        let target = DropTarget.forRowPayload()
         target.preload = true
         target.onDrop { [weak self] text in
             guard let self,

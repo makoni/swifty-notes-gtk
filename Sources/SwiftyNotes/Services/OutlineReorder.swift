@@ -52,7 +52,10 @@ enum OutlineReorder {
         guard target.line >= 1, target.line <= lines.count else { return nil }
 
         let sourceSlice = Array(lines[(sourceStart - 1)...(sourceEnd - 1)])
+        let blank = endsLinesWithCarriageReturn ? "\r" : ""
         var withoutSource = Array(lines[0..<(sourceStart - 1)]) + Array(lines[sourceEnd..<lines.count])
+        // Later joins first, so that the earlier positions stay valid.
+        var joins = [sourceStart - 1]
 
         let targetNewLine: Int
         if target.line < sourceStart {
@@ -63,10 +66,24 @@ enum OutlineReorder {
         // Insert at 0-based index `targetNewLine - 1`.
         let insertionIndex = max(0, min(targetNewLine - 1, withoutSource.count))
         withoutSource.insert(contentsOf: sourceSlice, at: insertionIndex)
+        if joins[0] >= insertionIndex {
+            joins[0] += sourceSlice.count
+        }
+        joins += [insertionIndex, insertionIndex + sourceSlice.count]
+        // An underlined heading takes in the text right above it.
+        for join in Set(joins).sorted(by: >) where join > 0 && join < withoutSource.count {
+            guard !isBlank(withoutSource[join - 1]), !isBlank(withoutSource[join]),
+                  !withoutSource[join].drop(while: { $0 == " " }).hasPrefix("#") else { continue }
+            withoutSource.insert(blank, at: join)
+        }
         if endsLinesWithCarriageReturn, let last = withoutSource.last, last.hasSuffix("\r") {
             withoutSource[withoutSource.count - 1].removeLast()
         }
         return withoutSource.joined(separator: "\n")
+    }
+
+    private static func isBlank(_ line: String) -> Bool {
+        line.allSatisfy(\.isWhitespace)
     }
 
     /// Total line count of a markdown string treating a trailing

@@ -141,7 +141,8 @@ extension MainWindow {
         //      state and offers a Restore action.
         previewedTrashedNoteID = note.id
         suppressEditorChange = true
-        editor.setText(note.content)
+        editor.setText(note.content, startingHistory: true)
+        editorNoteID = nil
         suppressEditorChange = false
         editor.view.editable = false
         editor.view.opacity = 0.85
@@ -466,7 +467,8 @@ extension MainWindow {
 
         guard let selected = state.selectedNote else {
             suppressEditorChange = true
-            editor.setText("")
+            editor.setText("", startingHistory: true)
+            editorNoteID = nil
             suppressEditorChange = false
             schedulePreviewRefresh(blocks: [], baseDirectory: repository.notesDirectoryURL)
             saveNoteButton.visible = false
@@ -476,7 +478,8 @@ extension MainWindow {
         }
 
         suppressEditorChange = true
-        editor.setText(selected.content)
+        editor.setText(selected.content, startingHistory: editorNoteID != selected.id)
+        editorNoteID = selected.id
         suppressEditorChange = false
         refreshPreview()
         saveNoteButton.visible = true

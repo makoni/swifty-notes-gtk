@@ -53,6 +53,12 @@ swifty_notes_spelling_attach(gpointer source_buffer,
     return adapter;
 }
 
+// Drops the reference `swifty_notes_spelling_attach` returned.
+static inline void
+swifty_notes_spelling_release(gpointer adapter) {
+    g_object_unref(adapter);
+}
+
 static inline gboolean
 swifty_notes_spelling_get_enabled(gpointer adapter) {
     return spelling_text_buffer_adapter_get_enabled(
@@ -299,6 +305,31 @@ swifty_notes_search_apply_tag(gpointer source_buffer, gpointer tag,
     if (gtk_text_iter_compare(&start_iter, &end_iter) < 0) {
         gtk_text_buffer_apply_tag(buffer, (GtkTextTag *)tag, &start_iter, &end_iter);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Payload of the rows dragged inside the app. A type of its own, although it
+// holds a string: a text view accepts any dropped `G_TYPE_STRING`, and would
+// insert the row's internal ID into the note.
+static inline GType
+swifty_notes_drag_payload_get_type(void) {
+    GType type = g_type_from_name("SwiftyNotesDragPayload");
+    if (type == G_TYPE_INVALID) {
+        type = g_type_register_static_simple(G_TYPE_STRING, "SwiftyNotesDragPayload",
+                                             0, NULL, 0, NULL, (GTypeFlags)0);
+    }
+    return type;
+}
+
+static inline void
+swifty_notes_drag_source_set_payload(gpointer drag_source, const char *payload) {
+    GValue value = G_VALUE_INIT;
+    g_value_init(&value, swifty_notes_drag_payload_get_type());
+    g_value_set_string(&value, payload);
+    GdkContentProvider *provider = gdk_content_provider_new_for_value(&value);
+    gtk_drag_source_set_content(GTK_DRAG_SOURCE(drag_source), provider);
+    g_object_unref(provider);
+    g_value_unset(&value);
 }
 
 // GTK has no getter for a widget's accessible properties, and the test

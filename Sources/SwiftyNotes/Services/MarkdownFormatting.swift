@@ -198,7 +198,7 @@ enum MarkdownFormatting {
         placeholder: String,
     ) -> MarkdownFormattingEdit {
         let selectedText = substring(in: text, range: selection)
-        if let unwrappedText = unwrapInline(selectedText, prefix: prefix, suffix: suffix) {
+        if let unwrappedText = unwrapEmphasis(selectedText, marker: prefix) {
             return MarkdownFormattingEdit(
                 replacementRange: selection,
                 replacementText: unwrappedText,
@@ -206,7 +206,8 @@ enum MarkdownFormatting {
             )
         }
 
-        let innerText = selectedText.isEmpty ? placeholder : selectedText
+        // Parts of the selection that have the style already would end it early.
+        let innerText = selectedText.isEmpty ? placeholder : removingEmphasis(from: selectedText, marker: prefix)
         let replacementText = prefix + innerText + suffix
         return MarkdownFormattingEdit(
             replacementRange: selection,
@@ -221,7 +222,7 @@ enum MarkdownFormatting {
     ) -> MarkdownFormattingEdit {
         let selectedText = substring(in: text, range: selection)
         let lineBreak = text.preferredLineBreak
-        if let unwrappedText = unwrapCode(selectedText, lineBreak: lineBreak) {
+        if let unwrappedText = unwrapCode(selectedText) {
             return MarkdownFormattingEdit(
                 replacementRange: selection,
                 replacementText: unwrappedText,
@@ -230,14 +231,29 @@ enum MarkdownFormatting {
         }
 
         if selectedText.contains(where: \.isLineBreak) {
-            let replacementText = "```\(lineBreak)\(selectedText)\(lineBreak)```"
+            // A fence needs a line of its own, so whole lines go inside.
+            let lineRange = linesCovered(by: selection, in: text)
+            let lines = substring(in: text, range: lineRange)
+            let fence = String(repeating: "`", count: max(3, longestBacktickRun(in: lines) + 1))
+            let replacementText = fence + lineBreak + lines + lineBreak + fence
             return MarkdownFormattingEdit(
-                replacementRange: selection,
+                replacementRange: lineRange,
                 replacementText: replacementText,
-                selectedRange: selection.lowerBound ..< (selection.lowerBound + replacementText.count),
+                selectedRange: lineRange.lowerBound ..< (lineRange.lowerBound + replacementText.count),
             )
         }
-        return toggleInline(in: text, selection: selection, prefix: "`", suffix: "`", placeholder: "code")
+        let code = selectedText.isEmpty ? "code" : selectedText
+        // Backticks inside need a longer delimiter, and a space when they
+        // touch it.
+        let run = longestBacktickRun(in: code)
+        let delimiter = String(repeating: "`", count: run + 1)
+        let padding = code.hasPrefix("`") || code.hasSuffix("`") ? " " : ""
+        let replacementText = delimiter + padding + code + padding + delimiter
+        return MarkdownFormattingEdit(
+            replacementRange: selection,
+            replacementText: replacementText,
+            selectedRange: selection.lowerBound ..< (selection.lowerBound + replacementText.count),
+        )
     }
 
     private static func toggleLink(
@@ -245,7 +261,7 @@ enum MarkdownFormatting {
         selection: Range<Int>,
     ) -> MarkdownFormattingEdit {
         let selectedText = substring(in: text, range: selection)
-        if let label = unwrapLink(selectedText) {
+        if let label = linkLabel(in: selectedText) {
             return MarkdownFormattingEdit(
                 replacementRange: selection,
                 replacementText: label,
@@ -330,42 +346,172 @@ enum MarkdownFormatting {
         text.index(text.startIndex, offsetBy: max(0, min(offset, text.count)))
     }
 
-    private static func unwrapInline(_ text: String, prefix: String, suffix: String) -> String? {
-        guard text.count >= prefix.count + suffix.count,
-              text.hasPrefix(prefix),
-              text.hasSuffix(suffix)
-        else {
-            return nil
+    /// Positions of the runs of `*` that can open or close emphasis, outside
+    /// code spans. A run with space on both sides is a bullet or a star.
+    private static func emphasisRuns(in text: [Character]) -> [Range<Int>] {
+        var runs: [Range<Int>] = []
+        var index = 0
+        while index < text.count {
+            switch text[index] {
+            case "\\":
+                index += 2
+            case "`":
+                let end = endOfRun(at: index, in: text)
+                index = endOfCodeSpan(openedBy: index ..< end, in: text) ?? end
+            case "*":
+                let end = endOfRun(at: index, in: text)
+                let spaceBefore = index == 0 || text[index - 1].isWhitespace
+                let spaceAfter = end == text.count || text[end].isWhitespace
+                if !(spaceBefore && spaceAfter) {
+                    runs.append(index ..< end)
+                }
+                index = end
+            default:
+                index += 1
+            }
         }
-
-        if prefix == "*", suffix == "*", text.hasPrefix("**") || text.hasSuffix("**") {
-            return nil
-        }
-
-        return String(text.dropFirst(prefix.count).dropLast(suffix.count))
+        return runs
     }
 
-    private static func unwrapCode(_ text: String, lineBreak: String) -> String? {
-        if text.hasPrefix("```\(lineBreak)"), text.hasSuffix("\(lineBreak)```"), text.count >= 8 {
-            return String(text.dropFirst(4).dropLast(4))
-        }
-        return unwrapInline(text, prefix: "`", suffix: "`")
+    private static func endOfRun(at start: Int, in text: [Character]) -> Int {
+        var end = start
+        while end < text.count, text[end] == text[start] { end += 1 }
+        return end
     }
 
-    private static func unwrapLink(_ text: String) -> String? {
-        guard text.hasPrefix("["),
-              text.hasSuffix(")"),
-              let separatorRange = text.range(of: "](")
-        else {
-            return nil
+    private static func endOfCodeSpan(openedBy opening: Range<Int>, in text: [Character]) -> Int? {
+        var index = opening.upperBound
+        while index < text.count {
+            guard text[index] == "`" else {
+                index += 1
+                continue
+            }
+            let end = endOfRun(at: index, in: text)
+            if end - index == opening.count { return end }
+            index = end
         }
+        return nil
+    }
 
-        let label = String(text[text.index(after: text.startIndex) ..< separatorRange.lowerBound])
-        let urlStart = separatorRange.upperBound
-        guard urlStart <= text.index(before: text.endIndex) else { return nil }
-        let url = String(text[urlStart ..< text.index(before: text.endIndex)])
-        guard !label.isEmpty, !url.isEmpty else { return nil }
-        return label
+    /// Whether a run of stars carries `marker`: `***` is both.
+    private static func carries(_ marker: String, run: Range<Int>) -> Bool {
+        marker.count == 2 ? run.count >= 2 : !run.count.isMultiple(of: 2)
+    }
+
+    /// The text without the markers around it, if they are one pair.
+    private static func unwrapEmphasis(_ text: String, marker: String) -> String? {
+        let characters = Array(text)
+        guard characters.count >= marker.count * 2 else { return nil }
+        let runs = emphasisRuns(in: characters).filter { carries(marker, run: $0) }
+        if runs.count == 2, runs[0].lowerBound == 0, runs[1].upperBound == characters.count {
+            return String(characters[marker.count ..< characters.count - marker.count])
+        }
+        // Just the markers, with nothing between them.
+        return text == marker + marker ? "" : nil
+    }
+
+    private static func removingEmphasis(from text: String, marker: String) -> String {
+        var characters = Array(text)
+        let runs = emphasisRuns(in: characters).filter { carries(marker, run: $0) }
+        guard runs.count.isMultiple(of: 2) else { return text }
+        for run in runs.reversed() {
+            characters.removeSubrange(run.lowerBound ..< run.lowerBound + marker.count)
+        }
+        return String(characters)
+    }
+
+    private static func longestBacktickRun(in text: String) -> Int {
+        var longest = 0
+        var current = 0
+        for character in text {
+            current = character == "`" ? current + 1 : 0
+            longest = max(longest, current)
+        }
+        return longest
+    }
+
+    /// The code inside `text` when it is exactly one fenced block or one code
+    /// span.
+    private static func unwrapCode(_ text: String) -> String? {
+        if let block = unwrapFencedBlock(text) { return block }
+        let characters = Array(text)
+        guard characters.first == "`" else { return nil }
+        let opening = 0 ..< endOfRun(at: 0, in: characters)
+        guard endOfCodeSpan(openedBy: opening, in: characters) == characters.count else { return nil }
+        var code = characters[opening.upperBound ..< characters.count - opening.count]
+        // Markdown drops one space on each side; it is there for backticks.
+        if opening.count > 1, code.count > 2, code.first == " ", code.last == " " {
+            code = code.dropFirst().dropLast()
+        }
+        return String(code)
+    }
+
+    private static func unwrapFencedBlock(_ text: String) -> String? {
+        // Lines with their line breaks, to give back what was there.
+        var lines: [Substring] = []
+        var rest = text[...]
+        while !rest.isEmpty {
+            let end = rest.firstIndex(where: \.isLineBreak).map { rest.index(after: $0) } ?? rest.endIndex
+            lines.append(rest[..<end])
+            rest = rest[end...]
+        }
+        guard lines.count >= 2, let opening = fence(in: lines[0]) else { return nil }
+        let closing = lines.dropFirst().firstIndex { line in
+            guard let candidate = fence(in: line) else { return false }
+            return candidate.character == opening.character && candidate.length >= opening.length && candidate.info.isEmpty
+        }
+        guard closing == lines.count - 1 else { return nil }
+        var code = lines[1 ..< lines.count - 1].joined()
+        // The line break before the closing fence goes with it, unless
+        // another one follows the fence.
+        if lines[lines.count - 1].last?.isLineBreak != true, code.last?.isLineBreak == true {
+            code.removeLast()
+        }
+        return code
+    }
+
+    private static func fence(in line: Substring) -> (character: Character, length: Int, info: String)? {
+        let trimmed = line.drop { $0 == " " }
+        guard line.count - trimmed.count <= 3, let character = trimmed.first, character == "`" || character == "~" else { return nil }
+        let length = trimmed.prefix { $0 == character }.count
+        let info = trimmed.dropFirst(length).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard length >= 3, character == "~" || !info.contains("`") else { return nil }
+        return (character, length, info)
+    }
+
+    /// The label when `text` is exactly one link with a label and an address.
+    static func linkLabel(in text: String) -> String? {
+        let characters = Array(text)
+        guard characters.first == "[",
+              let labelEnd = closingBracket(of: 0, open: "[", close: "]", in: characters),
+              labelEnd > 1, labelEnd + 1 < characters.count, characters[labelEnd + 1] == "(",
+              let end = closingBracket(of: labelEnd + 1, open: "(", close: ")", in: characters),
+              end == characters.count - 1, end > labelEnd + 2
+        else { return nil }
+        return String(characters[1 ..< labelEnd])
+    }
+
+    private static func closingBracket(of start: Int, open: Character, close: Character, in text: [Character]) -> Int? {
+        var depth = 0
+        var index = start
+        while index < text.count {
+            switch text[index] {
+            case "\\":
+                index += 1
+            case "`" where open == "[":
+                let end = endOfRun(at: index, in: text)
+                index = (endOfCodeSpan(openedBy: index ..< end, in: text) ?? end) - 1
+            case open:
+                depth += 1
+            case close:
+                depth -= 1
+                if depth == 0 { return index }
+            default:
+                break
+            }
+            index += 1
+        }
+        return nil
     }
 
     private static func matches(action: MarkdownFormattingAction, line: ParsedBlockLine) -> Bool {
@@ -411,7 +557,7 @@ enum MarkdownFormatting {
         case .numberedList:
             "\(index + 1). "
         case .taskList:
-            "- [ ] "
+            if case .taskList(checked: true) = line.kind { "- [x] " } else { "- [ ] " }
         case .bold, .italic, .code, .link, .table:
             ""
         }

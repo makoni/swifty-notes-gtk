@@ -36,12 +36,20 @@ enum MarkdownOutlineExtractor {
         var occurrences: [String: Int] = [:]
         var result: [Heading] = []
         result.reserveCapacity(min(blockHeadings.count, sources.count))
+        // Usually nothing was dropped on the way to the preview and the two
+        // lists are the same headings, however their texts are spelled.
+        let correspond = blockHeadings.count == sources.count
+            && zip(blockHeadings, sources).allSatisfy { $0.0 == $1.level }
+        var index = SourceIndex(sources)
         var cursor = 0
         for (level, text, blockIndex) in blockHeadings {
             // Slug every rendered heading, paired or not, so the ids of the
             // rows that stay do not depend on whether a neighbour was placed.
             let id = HeadingSlug.slug(text, occurrences: &occurrences)
-            guard let match = sourceIndex(level: level, text: text, in: sources, from: cursor) else { continue }
+            guard let match = correspond
+                ? cursor
+                : index.next(level: level, text: text, from: cursor)
+            else { continue }
             cursor = match + 1
             result.append(Heading(
                 id: id,
@@ -66,16 +74,35 @@ enum MarkdownOutlineExtractor {
         let line: Int
     }
 
-    /// The first source heading from `cursor` on with the same level and
-    /// text; failing that, the one at `cursor` if its level matches (the
-    /// texts can legitimately differ: emoji shortcodes, math, entities).
-    private static func sourceIndex(level: Int, text: String, in sources: [SourceHeading], from cursor: Int) -> Int? {
-        guard cursor < sources.count else { return nil }
-        let wanted = normalized(text)
-        if let exact = sources[cursor...].firstIndex(where: { $0.level == level && normalized($0.text) == wanted }) {
-            return exact
+    private struct SourceIndex {
+        private struct Key: Hashable {
+            let level: Int
+            let text: String
         }
-        return sources[cursor].level == level ? cursor : nil
+
+        private let sources: [SourceHeading]
+        /// Positions in `sources`, last first; the ones passed are dropped.
+        private var positions: [Key: [Int]] = [:]
+
+        init(_ sources: [SourceHeading]) {
+            self.sources = sources
+            for (position, source) in sources.enumerated().reversed() {
+                positions[Key(level: source.level, text: normalized(source.text)), default: []].append(position)
+            }
+        }
+
+        /// The first source heading from `cursor` on with the same level and
+        /// text; failing that, the one at `cursor` if its level matches (the
+        /// texts can legitimately differ: emoji shortcodes, math, entities).
+        mutating func next(level: Int, text: String, from cursor: Int) -> Int? {
+            guard cursor < sources.count else { return nil }
+            let key = Key(level: level, text: normalized(text))
+            while let position = positions[key]?.last {
+                if position >= cursor { return position }
+                positions[key]?.removeLast()
+            }
+            return sources[cursor].level == level ? cursor : nil
+        }
     }
 
     private static func normalized(_ text: String) -> String {
@@ -101,7 +128,7 @@ enum MarkdownOutlineExtractor {
         if let heading = markup as? Markdown.Heading {
             headings.append(SourceHeading(
                 level: heading.level,
-                text: heading.plainText,
+                text: renderedText(of: heading),
                 line: heading.range?.lowerBound.line ?? 1,
             ))
             return
@@ -115,6 +142,18 @@ enum MarkdownOutlineExtractor {
         }
         for child in markup.children {
             collectHeadings(from: child, into: &headings)
+        }
+    }
+
+    /// The heading's text as the preview shows it. `plainText` keeps the
+    /// backticks of inline code.
+    private static func renderedText(of markup: Markup) -> String {
+        switch markup {
+        case let code as InlineCode: code.code
+        case let text as Markdown.Text: text.string
+        case is SoftBreak, is LineBreak: " "
+        case is InlineHTML: ""
+        default: markup.children.map(renderedText(of:)).joined()
         }
     }
 

@@ -104,6 +104,64 @@ public enum MarkdownSearchEngine {
         }
     }
 
+    /// One match in the editor.
+    struct EditorMatch {
+        /// Unicode scalars, the unit of `GtkTextBuffer` offsets.
+        let range: Range<Int>
+        let result: NSTextCheckingResult
+    }
+
+    /// The same matches as ``matches(in:query:options:)``, with everything the
+    /// editor needs to select and replace them.
+    static func editorMatches(in text: String, query: String, options: SearchOptions) -> [EditorMatch] {
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let regex = compile(query: query, options: options)
+        else { return [] }
+        let results = regex.matches(in: text, options: [], range: NSRange(location: 0, length: text.utf16.count))
+        // Matches come in order, so one walk over the text converts them all.
+        var scalars = text.unicodeScalars.makeIterator()
+        var scalarOffset = 0
+        var utf16Offset = 0
+        func advance(toUTF16 target: Int) -> Int {
+            while utf16Offset < target, let scalar = scalars.next() {
+                utf16Offset += UTF16.width(scalar)
+                scalarOffset += 1
+            }
+            return scalarOffset
+        }
+        return results.compactMap { result -> EditorMatch? in
+            guard result.range.length > 0 else { return nil }
+            let lower = advance(toUTF16: result.range.location)
+            let upper = advance(toUTF16: result.range.location + result.range.length)
+            return EditorMatch(range: lower ..< upper, result: result)
+        }
+    }
+
+    /// `template` with `$1` and the like filled in from the groups of `result`,
+    /// which was found in `text`.
+    static func expandedReplacement(_ template: String, for result: NSTextCheckingResult, in text: NSString) -> String {
+        guard let regex = result.regularExpression else { return template }
+        // Only the part of the text that the groups cover; a group in a
+        // lookahead lies outside the match.
+        let ranges = (0 ..< result.numberOfRanges).map { result.range(at: $0) }
+        let present = ranges.filter { $0.location != NSNotFound }
+        let start = present.map(\.location).min() ?? result.range.location
+        let end = present.map { $0.location + $0.length }.max() ?? start
+        var shifted = ranges.map { range in
+            range.location == NSNotFound ? range : NSRange(location: range.location - start, length: range.length)
+        }
+        return regex.replacementString(
+            for: NSTextCheckingResult.regularExpressionCheckingResult(
+                ranges: &shifted,
+                count: shifted.count,
+                regularExpression: regex,
+            ),
+            in: text.substring(with: NSRange(location: start, length: end - start)),
+            offset: 0,
+            template: template,
+        )
+    }
+
     /// The slice of a block's text that's exposed to the user as
     /// readable content. Differs from ``RenderedBlock.plainText`` in
     /// three deliberate ways: code blocks omit the language prefix,

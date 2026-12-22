@@ -316,6 +316,64 @@ struct EditorSearchControllerTests {
     private static func selectedText(of buffer: SourceBuffer) -> String? {
         FindReplaceCoordinator.substring(of: buffer.text, scalarOffsets: buffer.selectedRange)
     }
+
+    @Test("Replace in regex mode fills in groups next to a lookaround (#108)", arguments: [
+        ("name: Ann", #"(\w+)(?=:)"#, "**$1**", "**name**: Ann"),
+        ("ä id=7", #"(?<=(\w)=)(\d)"#, "$1$2", "ä id=d7"),
+    ]) @MainActor
+    func replaceExpandsGroupsNextToLookaround(text: String, pattern: String, template: String, expected: String) throws {
+        for all in [false, true] {
+            let rig = try Self.makeRig(suffix: "lookaround\(template.count)\(all)", text: text)
+            rig.bar.regexToggle.active = true
+            rig.bar.debugTypeQuery(pattern)
+            rig.bar.replaceEntry.text = template
+            if all { rig.bar.debugClickReplaceAll() } else { rig.bar.debugClickReplace() }
+            #expect(rig.editor.buffer.text == expected)
+        }
+    }
+
+    @Test("Replace changes the match that was active, wherever an edit moved it (#112)") @MainActor
+    func replaceFollowsTheActiveMatch() throws {
+        let rig = try Self.makeRig(suffix: "follow", text: "aa x aa x aa")
+        rig.editor.buffer.placeCursor(at: 0)
+        rig.bar.debugTypeQuery("aa")
+        rig.bar.debugClickNext()
+        rig.editor.buffer.insert("aa ", at: 0)
+        rig.bar.replaceEntry.text = "B"
+        rig.bar.debugClickReplace()
+        #expect(rig.editor.buffer.text == "aa aa x B x aa")
+    }
+
+    @Test("Replace All makes one edit, whatever the number of matches (#113)") @MainActor
+    func replaceAllIsOneEdit() throws {
+        let line = "ä word and 😀 word\n"
+        let rig = try Self.makeRig(suffix: "bulk", text: String(repeating: line, count: 1000))
+        rig.bar.debugTypeQuery("word")
+        rig.bar.replaceEntry.text = "longer"
+        var changes = 0
+        rig.editor.buffer.onChanged { changes += 1 }
+        rig.bar.debugClickReplaceAll()
+        #expect(changes <= 2)
+        let expected = String(repeating: "ä longer and 😀 longer\n", count: 1000)
+        #expect(rig.editor.buffer.text == expected)
+        rig.editor.buffer.undo()
+        #expect(rig.editor.buffer.text == String(repeating: line, count: 1000))
+    }
+
+    @Test("Closing an editor frees its buffer (#137)") @MainActor
+    func editorBufferIsFreed() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.editorsearch.freed")
+        try app.register()
+        weak var wrapper: SourceBuffer?
+        do {
+            let editor = MarkdownEditor()
+            editor.setText("text")
+            wrapper = editor.buffer
+            #expect(wrapper != nil)
+        }
+        MainContext.pump(for: .milliseconds(50))
+        #expect(wrapper == nil)
+    }
 }
 
 extension SourceBuffer {

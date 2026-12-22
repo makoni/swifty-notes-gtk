@@ -11,15 +11,22 @@ import Foundation
 ///     contained only punctuation).
 ///  5. Dedup via the caller-owned `occurrences` table: first occurrence
 ///     keeps the bare slug, subsequent ones append `-2`, `-3`, …
+///     skipping any that another heading already has (`Step 2`).
 ///     Dedup compares the *normalized* slug, not the raw heading text,
 ///     so `Hello World` and `Hello, World!` still collide.
 enum HeadingSlug {
     static func slug(_ text: String, occurrences: inout [String: Int]) -> String {
         let normalized = normalize(text)
         let base = normalized.isEmpty ? "section" : normalized
-        let count = occurrences[base, default: 0] + 1
+        var count = occurrences[base, default: 0] + 1
+        guard count > 1 else {
+            occurrences[base] = 1
+            return base
+        }
+        while occurrences["\(base)-\(count)"] != nil { count += 1 }
         occurrences[base] = count
-        return count == 1 ? base : "\(base)-\(count)"
+        occurrences["\(base)-\(count)"] = 1
+        return "\(base)-\(count)"
     }
 
     private static func normalize(_ text: String) -> String {

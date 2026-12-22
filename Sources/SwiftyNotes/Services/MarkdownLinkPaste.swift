@@ -72,6 +72,17 @@ public enum MarkdownLinkPaste {
         return !inlineTicksOnCurrentLine.isMultiple(of: 2)
     }
 
+    /// True when the cursor or selection is where a link has its address:
+    /// after `](`, with nothing but the rest of an address before the `)`.
+    public static func isLinkDestination(textBefore: String, textAfter: String) -> Bool {
+        func isAddressCharacter(_ character: Character) -> Bool {
+            !character.isWhitespace && !"()<>".contains(character)
+        }
+        var before = textBefore[...]
+        while let last = before.last, isAddressCharacter(last) { before.removeLast() }
+        return before.hasSuffix("](") && textAfter.first { !isAddressCharacter($0) } == ")"
+    }
+
     /// Decides whether to wrap the clipboard payload, and what the
     /// wrapped string should look like. Returns ``LinkPasteAction/passThrough``
     /// when the caller should leave the default paste behaviour alone.
@@ -79,9 +90,18 @@ public enum MarkdownLinkPaste {
         clipboardText: String,
         selectedText: String,
         isInCodeContext: Bool,
+        isLinkDestination: Bool = false,
     ) -> LinkPasteAction {
         guard !isInCodeContext else { return .passThrough }
         let trimmed = clipboardText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isPasteableURL(trimmed) {
+            if isLinkDestination { return .wrap(trimmed) }
+            // The link Ctrl+K has just inserted, still selected as a whole.
+            let placeholder = "](https://)"
+            if selectedText.hasSuffix(placeholder), MarkdownFormatting.linkLabel(in: selectedText) != nil {
+                return .wrap("\(selectedText.dropLast(placeholder.count))](\(trimmed))")
+            }
+        }
         guard isPasteableURL(trimmed) else { return .passThrough }
         let linkText = selectedText.isEmpty ? trimmed : selectedText
         return .wrap("[\(linkText)](\(trimmed))")

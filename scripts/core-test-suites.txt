@@ -1,6 +1,7 @@
 BreadcrumbStripTests
 CLICommandTests
 CLITests
+EditingRegressionTests
 ExtractorTests
 GObjectWeakReferenceTests
 HostileNoteTests

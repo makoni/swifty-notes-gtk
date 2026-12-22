@@ -119,7 +119,7 @@ extension OutlineHosting {
         ) else {
             return
         }
-        editor.buffer.text = rewritten
+        editor.replaceTextUndoably(rewritten)
     }
 
     /// Inserts a starter `## Heading` at the cursor and focuses the

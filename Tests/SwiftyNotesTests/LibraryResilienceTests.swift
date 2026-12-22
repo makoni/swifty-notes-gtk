@@ -229,6 +229,20 @@ struct LibraryResilienceTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == "old")
     }
 
+    // MARK: - An empty library (#141)
+
+    @Test("Text typed with no note in the library becomes a note") @MainActor
+    func typingWithoutNotesCreatesOne() throws {
+        let library = try Library()
+        let window = try Self.makeWindow("typing", library: library)
+        #expect(window.state.selectedNote == nil)
+        window.editor.buffer.insertAtCursor("h")
+        window.editor.buffer.insertAtCursor("i")
+        window.createNote()
+        #expect(try library.repository.loadNotes().map(\.content).contains("hi"))
+        #expect(window.debugNotesCount == 2)
+    }
+
     @MainActor
     private static func makeWindow(
         _ name: String,

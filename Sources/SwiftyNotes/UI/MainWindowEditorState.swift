@@ -56,7 +56,7 @@ extension MainWindow {
         let toggled = TaskListToggle.toggle(in: original, atTaskIndex: taskIndex)
         guard toggled != original else { return }
         suppressEditorChange = true
-        editor.buffer.text = toggled
+        editor.replaceTextUndoably(toggled)
         suppressEditorChange = false
         editor.buffer.modified = true
         saveCurrentEditedNote(announceSuccess: false)
@@ -91,13 +91,36 @@ extension MainWindow {
     /// Returns `false` when there was something to save and it failed.
     @discardableResult
     func saveCurrentEditedNote(announceSuccess: Bool) -> Bool {
-        guard let noteToSave = currentEditedNoteSnapshot() else { return true }
+        guard let noteToSave = currentEditedNoteSnapshot() else { return createNoteFromTypedText() }
         state.upsert(noteToSave)
         refreshSidebar()
         refreshPreview()
         do {
             let savedNote = try repository.save(note: noteToSave)
             handleSaveSuccess(savedNote, announceSuccess: announceSuccess)
+            return true
+        } catch {
+            handleSaveFailure(error)
+            return false
+        }
+    }
+
+    /// Text typed while the library has no note to put it in becomes a note.
+    /// Returns `false` when there was such text and saving it failed.
+    @discardableResult
+    func createNoteFromTypedText() -> Bool {
+        let text = editor.buffer.text
+        guard previewedTrashedNoteID == nil, state.selectedNote == nil, editor.buffer.modified, !text.isEmpty else { return true }
+        do {
+            let note = try repository.createNote(initialContent: text)
+            state.upsert(note)
+            // Its text is in the editor already, with the history of typing it.
+            editorNoteID = note.id
+            handleSaveSuccess(note, announceSuccess: false)
+            updateActionAvailability()
+            saveNoteButton.visible = true
+            deleteNoteButton.visible = true
+            persistWorkspaceState()
             return true
         } catch {
             handleSaveFailure(error)

@@ -15,7 +15,6 @@ import Foundation
 /// system-wide to get more language support.
 @MainActor
 final class SpellChecking {
-    private let view: SourceView
     private let adapterPointer: UnsafeMutableRawPointer
 
     /// Creates and attaches a spell-check adapter to the given source
@@ -29,8 +28,12 @@ final class SpellChecking {
         ) else {
             return nil
         }
-        self.view = view
         adapterPointer = adapter
+    }
+
+    /// The view's action group keeps a reference of its own.
+    isolated deinit {
+        swifty_notes_spelling_release(adapterPointer)
     }
 
     /// Toggles spell-checking. The adapter keeps tracking the buffer

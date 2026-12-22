@@ -389,19 +389,19 @@ struct OutlineSidebar {
         if renderState.dragHandles {
             let source = DragSource()
             source.actions = GDK_ACTION_MOVE
-            source.setTextContent(heading.id)
+            source.setRowPayload(heading.id)
             row.addController(source)
 
             // Drop target: accepts an id-string drop, then calls the
             // toggle handler with `(droppedID, ownID)`. We piggyback on
             // the existing toggleHandler / new dropHandler so the
             // struct doesn't have to close over `self`.
-            let drop = DropTarget.forText(actions: GDK_ACTION_MOVE)
+            let drop = DropTarget.forRowPayload()
             let dropHandler = renderState.dropHandler
             let targetID = heading.id
             drop.onDrop { droppedID in
                 guard let droppedID, !droppedID.isEmpty else { return false }
-                guard droppedID != targetID else { return false }
+                guard droppedID != targetID, SidebarDragPayload.parse(droppedID) == nil else { return false }
                 dropHandler?(droppedID, targetID)
                 return true
             }

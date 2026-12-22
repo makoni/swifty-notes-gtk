@@ -7,8 +7,7 @@ import Foundation
 struct MarkdownEditor {
     let view: SourceView
     let buffer: SourceBuffer
-    private let fontCSSProvider = CSSProvider()
-    private let fontCSSClass = "markdown-editor-font-\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: ""))"
+    private let fontStyle = EditorFontStyle()
     private(set) var currentFontSize = AppSettings.defaultEditorFontSize
     /// `nil` if libspelling-1 reports no spell-check provider on this
     /// system (no Enchant backends, no dictionaries) — the editor still
@@ -50,8 +49,7 @@ struct MarkdownEditor {
         view.topMargin = 8
         view.bottomMargin = 8
         view.setAccessibleLabel("Markdown Editor".localized)
-        view.addCSSClass(fontCSSClass)
-        fontCSSProvider.addToDefaultDisplay()
+        view.addCSSClass(fontStyle.cssClass)
         let checker = SpellChecking(view: view, buffer: buffer)
         spellChecking = checker
         if checker != nil {
@@ -64,7 +62,10 @@ struct MarkdownEditor {
             let bufferPointer = UnsafeMutableRawPointer(scopedBuffer.opaquePointer)
             let tagPointer = swifty_notes_spelling_create_no_spell_tag(bufferPointer)
             noSpellTagPointer = tagPointer
-            scopedBuffer.onChanged {
+            // Weakly: the handler belongs to the buffer, and would keep it
+            // (and its undo history) alive after the window is gone.
+            scopedBuffer.onChanged { [weak scopedBuffer] in
+                guard let scopedBuffer else { return }
                 Self.refreshNoSpellTags(buffer: scopedBuffer, bufferPointer: bufferPointer, tagPointer: tagPointer)
             }
         } else {
@@ -124,12 +125,15 @@ struct MarkdownEditor {
         }
     }
 
-    func setText(_ text: String) {
+    /// Shows another text. `startingHistory` says that it is another document:
+    /// undo must not reach into the previous one, even when both read the same.
+    func setText(_ text: String, startingHistory: Bool = false) {
         // GtkTextBuffer refuses text holding a NUL and takes none of it; the
         // editor stayed empty, and the next keystroke saved that over the
         // note. A NUL shows (and is saved) as U+FFFD instead.
         let text = text.replacingNULs()
-        if buffer.text != text {
+        if buffer.text != text || (startingHistory && (buffer.canUndo || buffer.canRedo)) {
+            // This clears the undo history.
             buffer.text = text
             buffer.modified = false
             // Replacing the buffer text wholesale doesn't trigger
@@ -137,6 +141,29 @@ struct MarkdownEditor {
             // content actually gets checked.
             spellChecking?.invalidateAll()
         }
+    }
+
+    /// Changes the text as one step the user can undo, touching only the part
+    /// that differs. Assigning `buffer.text` would clear the undo history.
+    func replaceTextUndoably(_ text: String) {
+        let old = Array(buffer.text.unicodeScalars)
+        let new = Array(text.replacingNULs().unicodeScalars)
+        let shorter = min(old.count, new.count)
+        var prefix = 0
+        while prefix < shorter, old[prefix] == new[prefix] { prefix += 1 }
+        var suffix = 0
+        while suffix < shorter - prefix, old[old.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+        let removed = prefix ..< old.count - suffix
+        let inserted = String(String.UnicodeScalarView(new[prefix ..< new.count - suffix]))
+        guard !removed.isEmpty || !inserted.isEmpty else { return }
+        buffer.beginUserAction()
+        if !removed.isEmpty {
+            buffer.delete(range: removed)
+        }
+        if !inserted.isEmpty {
+            buffer.insert(inserted, at: prefix)
+        }
+        buffer.endUserAction()
     }
 
     func focus() {
@@ -148,9 +175,7 @@ struct MarkdownEditor {
         view.tabWidth = settings.editorTabWidth
         view.insertSpacesInsteadOfTabs = settings.editorIndentStyle == .spaces
         currentFontSize = settings.editorFontSize
-        fontCSSProvider.loadFromString(
-            ".\(fontCSSClass) { font-size: \(currentFontSize)pt; }",
-        )
+        fontStyle.setSize(currentFontSize)
         if let spellChecking {
             spellChecking.isEnabled = settings.spellCheckEnabled
             // Only push an explicit language when the user has chosen
@@ -165,5 +190,25 @@ struct MarkdownEditor {
 
     func applyAutomaticStyleScheme(styleManager: StyleManager = .default) {
         buffer.styleScheme = SourceStyleSchemeManager.default.preferredScheme(dark: styleManager.dark)
+    }
+}
+
+/// The font size of one editor, as a rule on the display for as long as the
+/// editor lives.
+@MainActor
+private final class EditorFontStyle {
+    let cssClass = "markdown-editor-font-\(UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: ""))"
+    private let provider = CSSProvider()
+
+    init() {
+        provider.addToDefaultDisplay()
+    }
+
+    isolated deinit {
+        provider.removeFromDefaultDisplay()
+    }
+
+    func setSize(_ points: Int) {
+        provider.loadFromString(".\(cssClass) { font-size: \(points)pt; }")
     }
 }
