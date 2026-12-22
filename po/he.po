@@ -408,6 +408,9 @@ msgstr "מסמך"
 msgid "Document Menu"
 msgstr "תפריט המסמך"
 
+msgid "Downloading the update…"
+msgstr "העדכון בהורדה…"
+
 msgid "Drag handles on hover"
 msgstr "ידיות גרירה בריחוף"
 

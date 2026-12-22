@@ -401,6 +401,9 @@ msgstr "ドキュメント"
 msgid "Document Menu"
 msgstr "ドキュメントメニュー"
 
+msgid "Downloading the update…"
+msgstr "アップデートをダウンロード中…"
+
 msgid "Drag handles on hover"
 msgstr "ポインターを重ねるとドラッグハンドルを表示"
 

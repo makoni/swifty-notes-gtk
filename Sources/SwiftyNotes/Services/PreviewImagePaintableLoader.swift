@@ -17,7 +17,7 @@ enum PreviewImagePaintableLoader {
         // pick up any raster format the host registered (PNG, JPEG, WebP,
         // GIF, TIFF, BMP). SVG/SVGZ still takes the filename path — GTK
         // rasterizes it lazily via the `GFile` side of the Picture.
-        guard isLoadableFile(localURL) else {
+        guard isLoadableFile(localURL), hasReasonableDimensions(localURL) else {
             completion?()
             return
         }
@@ -51,6 +51,28 @@ enum PreviewImagePaintableLoader {
     }
 
     private static let maximumFileSize: Int64 = 256 << 20
+
+    /// Whether the decoded picture fits in memory comfortably. A file of a few
+    /// hundred kilobytes can hold one that takes gigabytes. `true` when the
+    /// size cannot be told from the start of the file.
+    static func hasReasonableDimensions(_ localURL: URL, animated: Bool = false) -> Bool {
+        let width: Double
+        let height: Double
+        let ext = localURL.pathExtension.lowercased()
+        if ext == "svg" || ext == "svgz" {
+            guard let declared = declaredSVGDimensions(of: localURL) else { return true }
+            (width, height) = declared
+        } else {
+            guard let size = ImageHeader.pixelSize(of: localURL) else { return true }
+            (width, height) = (Double(size.width), Double(size.height))
+        }
+        return width * height <= (animated ? maximumAnimatedPixelCount : maximumPixelCount)
+    }
+
+    /// Four bytes each once decoded. Photos of today's cameras stay below.
+    private static let maximumPixelCount = 120_000_000.0
+    /// An animation draws all of them again for every frame.
+    private static let maximumAnimatedPixelCount = 16_000_000.0
     /// Wider than any real badge; GTK counts sizes in `Int32`.
     private static let maximumScaledWidth = 10000.0
 
@@ -79,6 +101,15 @@ extension PreviewImagePaintableLoader {
     /// versions return a square default ignoring the `width`/`height`
     /// attributes even when both are present).
     static func svgDimensions(from localURL: URL) -> (width: Double, height: Double)? {
+        guard let declared = declaredSVGDimensions(of: localURL),
+              declared.width <= maximumSVGDimension, declared.height <= maximumSVGDimension
+        else {
+            return nil
+        }
+        return declared
+    }
+
+    private static func declaredSVGDimensions(of localURL: URL) -> (width: Double, height: Double)? {
         let ext = localURL.pathExtension.lowercased()
         guard ext == "svg" || ext == "svgz",
               isLoadableFile(localURL),
@@ -86,8 +117,7 @@ extension PreviewImagePaintableLoader {
               let data = try? handle.read(upToCount: 4096),
               case let content = String(decoding: data, as: UTF8.self),
               let width = extractSVGDimension(named: "width", from: content),
-              let height = extractSVGDimension(named: "height", from: content),
-              width <= maximumSVGDimension, height <= maximumSVGDimension
+              let height = extractSVGDimension(named: "height", from: content)
         else {
             return nil
         }

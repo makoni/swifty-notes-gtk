@@ -408,6 +408,9 @@ msgstr "Document"
 msgid "Document Menu"
 msgstr "Menu du document"
 
+msgid "Downloading the update…"
+msgstr "Téléchargement de la mise à jour…"
+
 msgid "Drag handles on hover"
 msgstr "Poignées de déplacement au survol"
 

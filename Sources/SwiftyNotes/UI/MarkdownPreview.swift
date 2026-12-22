@@ -304,6 +304,9 @@ final class MarkdownPreview {
     private weak var window: ApplicationWindow?
     private let remoteImageLoader: PreviewRemoteImageLoadHandler
     private var animatedImagePlayers: [PreviewAnimatedImagePlayer] = []
+    /// Grows whenever the rows are thrown away. A download that finishes after
+    /// that was for a picture nobody sees any more.
+    private var rowsGeneration = 0
     private var lastObservedPreviewWidth: Int = -1
     private var lastRenderedBlocks: [RenderedBlock] = []
     private var renderedRows: [PreviewRow] = [] {
@@ -1822,6 +1825,7 @@ final class MarkdownPreview {
         // Every row goes: one the user clicked into must not stay the
         // window's focus (see releaseWindowFocus).
         rootScroll.child?.releaseWindowFocus()
+        rowsGeneration += 1
         for player in animatedImagePlayers {
             player.stop()
         }
@@ -2796,8 +2800,8 @@ final class MarkdownPreview {
                     constrainWidthToAspectRatio: true,
                 )
             case let .remote(remoteURL):
-                remoteImageLoader(remoteURL) { [picture] localURL in
-                    guard let localURL else { return }
+                remoteImageLoader(remoteURL) { [weak self, picture, rowsGeneration] localURL in
+                    guard let localURL, let self, self.rowsGeneration == rowsGeneration else { return }
                     PreviewImagePaintableLoader.loadImage(
                         at: localURL,
                         into: picture,
@@ -2865,8 +2869,8 @@ final class MarkdownPreview {
         case let .local(localURL):
             loadBlockImage(at: localURL, into: picture, clamp: clamp)
         case let .remote(remoteURL):
-            remoteImageLoader(remoteURL) { [self, picture, clamp] localURL in
-                guard let localURL else { return }
+            remoteImageLoader(remoteURL) { [weak self, picture, clamp, rowsGeneration] localURL in
+                guard let localURL, let self, self.rowsGeneration == rowsGeneration else { return }
                 loadBlockImage(at: localURL, into: picture, clamp: clamp)
             }
         }
@@ -2901,6 +2905,7 @@ final class MarkdownPreview {
     private func loadBlockImage(at localURL: URL, into picture: Picture, clamp: Clamp) {
         if isAnimatedGIF(localURL),
            PreviewImagePaintableLoader.isLoadableFile(localURL),
+           PreviewImagePaintableLoader.hasReasonableDimensions(localURL, animated: true),
            let player = PreviewAnimatedImagePlayer(
                localURL: localURL,
                picture: picture,

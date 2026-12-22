@@ -107,16 +107,38 @@ extension MainWindow {
             openPendingUpdateReleasePage()
             return
         }
-        do {
-            try appImageUpdateRunner(updater, AppImageInstall.updateArguments(bundlePath: bundlePath))
+        guard !isUpdatingAppImage else { return }
+        isUpdatingAppImage = true
+        toastOverlay.addToast(Toast.plain("Downloading the update…".localized))
+        let finish: @MainActor @Sendable (String?) -> Void = { [weak self] failure in
+            self?.finishAppImageUpdate(failure: failure)
+        }
+        let runner = appImageUpdateRunner
+        let arguments = AppImageInstall.updateArguments(bundlePath: bundlePath)
+        // A thread of its own: the runner blocks for as long as the download
+        // takes.
+        Thread.detachNewThread {
+            var failure: String?
+            do {
+                try runner(updater, arguments)
+            } catch {
+                failure = error.localizedDescription
+            }
+            MainContext.idle { [failure] in
+                finish(failure)
+            }
+        }
+    }
+
+    private func finishAppImageUpdate(failure: String?) {
+        isUpdatingAppImage = false
+        if let failure {
+            toastOverlay.addToast(Toast.plain(String(format: "Could not update: %@".localized, failure)))
+        } else {
             // The running process still has the old bundle mounted, so the new
             // version cannot take effect until it is started again. Saying so
             // is the difference between "nothing happened" and "done".
             toastOverlay.addToast(Toast.plain("Update downloaded. Restart Swifty Notes to use it.".localized))
-        } catch {
-            toastOverlay.addToast(Toast.plain(
-                String(format: "Could not update: %@".localized, error.localizedDescription),
-            ))
         }
     }
 

@@ -408,6 +408,9 @@ msgstr "Document"
 msgid "Document Menu"
 msgstr "Documentmenu"
 
+msgid "Downloading the update…"
+msgstr "Update wordt gedownload…"
+
 msgid "Drag handles on hover"
 msgstr "Sleepgrepen bij aanwijzen"
 

@@ -29,6 +29,7 @@ PangoMarkupEscapingTests
 ParseBudgetPeriodTests
 PreviewBlockTextSpansTests
 PreviewPaneLayoutTests
+PreviewRemoteImageLoaderTests
 PreviewSearchHighlightTests
 PreviewTypographyTests
 ReplacementCharacterTests

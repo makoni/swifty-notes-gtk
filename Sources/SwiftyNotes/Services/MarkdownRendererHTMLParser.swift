@@ -16,17 +16,23 @@ struct HTMLSubsetParser {
         // elements become siblings: everything that walks the tree recurses.
         let maximumDepth = MarkdownDocumentParser.maximumDepth * 2
         var index = html.startIndex
+        // The next `>`, looked up again only once it is passed: text full of
+        // `<` would otherwise be searched to its end for each of them.
+        var nextClose = html.firstIndex(of: ">")
 
         while index < html.endIndex {
             if html[index] == "<" {
-                if let tagRange = html[index...].firstIndex(of: ">") {
-                    let end = html.index(after: tagRange)
+                if let close = nextClose, close < index {
+                    nextClose = html[index...].firstIndex(of: ">")
+                }
+                if let close = nextClose, startsSupportedTag(html[index ... close]) {
+                    let end = html.index(after: close)
                     let token = String(html[index ..< end])
                     if let tag = parseTag(token) {
                         switch tag.kind {
                         case .opening:
                             let node = HTMLNode.element(name: tag.name, attributes: tag.attributes)
-                            stack[stack.count - 1].children.append(node)
+                            stack[stack.count - 1].append(node)
                             if !tag.selfClosing, stack.count < maximumDepth {
                                 stack.append(node)
                             }
@@ -41,7 +47,7 @@ struct HTMLSubsetParser {
                     }
                 }
 
-                stack[stack.count - 1].children.append(.text("<"))
+                stack[stack.count - 1].append(.text("<"))
                 index = html.index(after: index)
                 continue
             }
@@ -51,12 +57,27 @@ struct HTMLSubsetParser {
             // builder reads text nodes as plain text.
             let text = decodingHTMLEntities(String(html[index ..< nextTag]))
             if !text.isEmpty {
-                stack[stack.count - 1].children.append(.text(text))
+                stack[stack.count - 1].append(.text(text))
             }
             index = nextTag
         }
 
         return root.children
+    }
+
+    /// A cheap look at the name, before the token is copied and parsed. `token`
+    /// can be long: it runs to the next `>`, wherever that is.
+    private func startsSupportedTag(_ token: Substring) -> Bool {
+        var rest = token.dropFirst().drop(while: \.isWhitespace)
+        if rest.first == "/" {
+            rest = rest.dropFirst().drop(while: \.isWhitespace)
+        }
+        // One character more than the longest name.
+        let name = rest.prefix(11).prefix { !$0.isWhitespace && $0 != "/" && $0 != ">" }
+        guard supportedTags.contains(name.lowercased()) else { return false }
+        rest = rest[name.endIndex...]
+        guard rest.first == "/" else { return true }
+        return rest.dropFirst().drop(while: \.isWhitespace).first == ">"
     }
 
     func parseTag(_ token: String) -> ParsedTag? {
@@ -89,15 +110,16 @@ struct HTMLSubsetParser {
         return .init(name: name, attributes: attributes, kind: kind, selfClosing: selfClosing || name == "img" || name == "hr" || name == "br" || name == "input")
     }
 
-    func parseAttributes(_ input: String) -> [String: String] {
-        let pattern = #"""
+    private static let attributePattern = try? NSRegularExpression(
+        pattern: #"""
         ([A-Za-z_:][A-Za-z0-9:._-]*)
         (?:="([^"]*)")?
-        """#
+        """#,
+        options: [.allowCommentsAndWhitespace],
+    )
 
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.allowCommentsAndWhitespace]) else {
-            return [:]
-        }
+    func parseAttributes(_ input: String) -> [String: String] {
+        guard let regex = Self.attributePattern else { return [:] }
 
         let range = NSRange(input.startIndex ..< input.endIndex, in: input)
         var attributes: [String: String] = [:]
@@ -167,18 +189,20 @@ final class HTMLNode {
     }
 
     var children: [HTMLNode] {
-        get {
-            switch kind {
-            case .text:
-                []
-            case let .element(_, _, children):
-                children
-            }
+        switch kind {
+        case .text:
+            []
+        case let .element(_, _, children):
+            children
         }
-        set {
-            guard case let .element(name, attributes, _) = kind else { return }
-            kind = .element(name: name, attributes: attributes, children: newValue)
-        }
+    }
+
+    func append(_ child: HTMLNode) {
+        guard case .element(let name, let attributes, var children) = kind else { return }
+        // Let go of the stored array first, or every append would copy it.
+        kind = .text("")
+        children.append(child)
+        kind = .element(name: name, attributes: attributes, children: children)
     }
 }
 

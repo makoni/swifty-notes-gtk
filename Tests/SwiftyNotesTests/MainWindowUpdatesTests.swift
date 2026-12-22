@@ -13,7 +13,7 @@ struct MainWindowUpdatesTests {
         directoryOpener: @escaping (URL) throws -> Void = { _ in },
         appImageBundlePath: String? = nil,
         appImageUpdaterLocator: @escaping () -> String? = { nil },
-        appImageUpdateRunner: @escaping (String, [String]) throws -> Void = { _, _ in },
+        appImageUpdateRunner: @escaping @Sendable (String, [String]) throws -> Void = { _, _ in },
     ) throws -> MainWindow {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let app = Application(id: appID)
@@ -202,13 +202,13 @@ struct MainWindowUpdatesTests {
     @Test("On an AppImage with an updater installed, Update runs the updater") @MainActor
     func onAnAppImageWithAnUpdaterInstalledUpdateRunsTheUpdater() throws {
         var opened: [URL] = []
-        var invocations: [(String, [String])] = []
+        let invocations = RunnerRecorder()
         let window = try Self.makeWindow(
             appID: "me.spaceinbox.swiftynotes.tests.appimage-update-runs",
             directoryOpener: { opened.append($0) },
             appImageBundlePath: "/apps/swifty.AppImage",
             appImageUpdaterLocator: { "/usr/bin/appimageupdatetool" },
-            appImageUpdateRunner: { executable, arguments in invocations.append((executable, arguments)) },
+            appImageUpdateRunner: { executable, arguments in invocations.record(executable, arguments) },
         )
         window.present()
         window.handleUpdateCheckResult(
@@ -217,10 +217,9 @@ struct MainWindowUpdatesTests {
         )
 
         window.applyPendingUpdate()
+        Self.waitForUpdate(in: window)
 
-        #expect(invocations.count == 1)
-        #expect(invocations.first?.0 == "/usr/bin/appimageupdatetool")
-        #expect(invocations.first?.1 == ["--remove-old", "/apps/swifty.AppImage"])
+        #expect(invocations.all == [["/usr/bin/appimageupdatetool", "--remove-old", "/apps/swifty.AppImage"]])
         #expect(opened.isEmpty, "the release page is the fallback, not an extra")
     }
 
@@ -229,13 +228,13 @@ struct MainWindowUpdatesTests {
     @Test("On an AppImage with no updater, Update opens the release page") @MainActor
     func onAnAppImageWithNoUpdaterUpdateOpensTheReleasePage() throws {
         var opened: [URL] = []
-        var invocations = 0
+        let invocations = RunnerRecorder()
         let window = try Self.makeWindow(
             appID: "me.spaceinbox.swiftynotes.tests.appimage-update-no-tool",
             directoryOpener: { opened.append($0) },
             appImageBundlePath: "/apps/swifty.AppImage",
             appImageUpdaterLocator: { nil },
-            appImageUpdateRunner: { _, _ in invocations += 1 },
+            appImageUpdateRunner: { invocations.record($0, $1) },
         )
         window.present()
         window.handleUpdateCheckResult(
@@ -245,7 +244,7 @@ struct MainWindowUpdatesTests {
 
         window.applyPendingUpdate()
 
-        #expect(invocations == 0)
+        #expect(invocations.all.isEmpty)
         #expect(opened.count == 1)
     }
 
@@ -254,13 +253,13 @@ struct MainWindowUpdatesTests {
     @Test("Off an AppImage, Update opens the release page even with an updater present") @MainActor
     func offAnAppImageUpdateOpensTheReleasePageEvenWithAnUpdaterPresent() throws {
         var opened: [URL] = []
-        var invocations = 0
+        let invocations = RunnerRecorder()
         let window = try Self.makeWindow(
             appID: "me.spaceinbox.swiftynotes.tests.appimage-update-not-appimage",
             directoryOpener: { opened.append($0) },
             appImageBundlePath: nil,
             appImageUpdaterLocator: { "/usr/bin/appimageupdatetool" },
-            appImageUpdateRunner: { _, _ in invocations += 1 },
+            appImageUpdateRunner: { invocations.record($0, $1) },
         )
         window.present()
         window.handleUpdateCheckResult(
@@ -270,7 +269,7 @@ struct MainWindowUpdatesTests {
 
         window.applyPendingUpdate()
 
-        #expect(invocations == 0)
+        #expect(invocations.all.isEmpty)
         #expect(opened.count == 1)
     }
 
@@ -294,9 +293,55 @@ struct MainWindowUpdatesTests {
         )
 
         window.applyPendingUpdate()
+        Self.waitForUpdate(in: window)
 
+        #expect(!window.isUpdatingAppImage)
         #expect(opened.isEmpty, "a failed update is reported, not retried as a download page")
     }
 
+    @Test("The window goes on while the updater downloads, and starts it only once") @MainActor
+    func updaterRunsInTheBackgroundOnce() throws {
+        let invocations = RunnerRecorder()
+        let release = DispatchSemaphore(value: 0)
+        let window = try Self.makeWindow(
+            appID: "me.spaceinbox.swiftynotes.tests.appimage-update-background",
+            appImageBundlePath: "/apps/swifty.AppImage",
+            appImageUpdaterLocator: { "/usr/bin/appimageupdatetool" },
+            appImageUpdateRunner: {
+                invocations.record($0, $1)
+                // Give up in the end, so that a regression fails and not hangs.
+                _ = release.wait(timeout: .now() + 2)
+            },
+        )
+        let started = ContinuousClock.now
+        window.applyPendingUpdate()
+        window.applyPendingUpdate()
+        #expect(ContinuousClock.now - started < .seconds(1))
+        #expect(window.isUpdatingAppImage)
+
+        release.signal()
+        Self.waitForUpdate(in: window)
+        #expect(!window.isUpdatingAppImage)
+        #expect(invocations.all.count == 1)
+    }
+
+    @MainActor
+    private static func waitForUpdate(in window: MainWindow) {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while window.isUpdatingAppImage, ContinuousClock.now < deadline {
+            MainContext.pump(for: .milliseconds(10))
+        }
+    }
+}
+
+private final class RunnerRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls: [[String]] = []
+
+    var all: [[String]] { lock.withLock { calls } }
+
+    func record(_ executable: String, _ arguments: [String]) {
+        lock.withLock { calls.append([executable] + arguments) }
+    }
 }
 #endif

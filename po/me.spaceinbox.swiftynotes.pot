@@ -403,6 +403,9 @@ msgstr ""
 msgid "Document Menu"
 msgstr ""
 
+msgid "Downloading the update…"
+msgstr ""
+
 msgid "Drag handles on hover"
 msgstr ""
 

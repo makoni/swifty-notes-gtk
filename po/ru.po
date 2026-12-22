@@ -417,6 +417,9 @@ msgstr "Документ"
 msgid "Document Menu"
 msgstr "Меню документа"
 
+msgid "Downloading the update…"
+msgstr "Обновление загружается…"
+
 msgid "Drag handles on hover"
 msgstr "Маркеры перетаскивания при наведении"
 

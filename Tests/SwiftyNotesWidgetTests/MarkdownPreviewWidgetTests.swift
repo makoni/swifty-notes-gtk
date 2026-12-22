@@ -1341,6 +1341,25 @@ struct MarkdownPreviewWidgetTests {
         #expect(waitForPaintableChange(in: picture, from: initialIdentity, timeout: .milliseconds(250)))
     }
 
+    @Test("A remote GIF that arrives after its note was closed is not played (#135)") @MainActor
+    func lateRemoteGIFIsIgnored() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let gifURL = temp.appendingPathComponent("late.gif", isDirectory: false)
+        try animatedGIFData().write(to: gifURL, options: .atomic)
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.late-gif")
+        try app.register()
+        var pendingCompletion: PreviewRemoteImageLoadCompletion?
+        let preview = MarkdownPreview(remoteImageLoader: { _, completion in pendingCompletion = completion })
+        preview.render(blocks: [.image(alt: "", source: "https://example.invalid/late.gif", title: nil)])
+        preview.render(blocks: [.paragraph(.plain("Another note"))])
+
+        let completion = try #require(pendingCompletion)
+        completion(gifURL)
+        #expect(preview.debugAnimatedImagePlayerCount == 0)
+    }
+
     @Test("Animated GIF player advances frames") @MainActor
     func animatedGIFPlayerAdvancesFrames() async throws {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

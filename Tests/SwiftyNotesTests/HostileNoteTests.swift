@@ -211,5 +211,17 @@ struct HostileNoteTests {
             }
         }
     }
+
+    @Test("Text full of tags and `<` is parsed in time that grows with its length (#132)", arguments: ["<x>", "<", "<a/b", "<br>"])
+    func manyAngleBracketsAreParsedQuickly(piece: String) {
+        func time(_ count: Int) -> Duration {
+            let html = "<div " + String(repeating: piece, count: count) + ">"
+            return ContinuousClock().measure { _ = HTMLSubsetParser().parse(html) }
+        }
+        _ = time(100)
+        // Eight times the text; the old parser took over fifty times as long.
+        let short = max(time(4000), .milliseconds(5))
+        #expect(time(32000) < short * 30)
+    }
 }
 #endif

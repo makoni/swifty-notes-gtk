@@ -11,7 +11,11 @@ typealias PreviewRemoteImageLoadHandler = (URL, @escaping PreviewRemoteImageLoad
 final class PreviewRemoteImageLoader: @unchecked Sendable {
     static let shared = PreviewRemoteImageLoader()
 
+    /// Pictures in notes are far smaller. A bigger download is given up.
+    static let defaultMaximumDownloadSize: Int64 = 32 << 20
+
     private let session: URLSession
+    private let downloads: DownloadDelegate
     private let fileManager: FileManager
     private let cacheDirectory: URL
     private let lock = NSLock()
@@ -19,15 +23,24 @@ final class PreviewRemoteImageLoader: @unchecked Sendable {
     private var inFlight: [URL: [PreviewRemoteImageLoadCompletion]] = [:]
 
     init(
-        session: URLSession = .shared,
+        maximumDownloadSize: Int64 = PreviewRemoteImageLoader.defaultMaximumDownloadSize,
         fileManager: FileManager = .default,
         cacheDirectory: URL = FileManager.default.temporaryDirectory
             .appendingPathComponent(AppIdentity.identifier, isDirectory: true)
             .appendingPathComponent("preview-image-cache", isDirectory: true),
     ) {
-        self.session = session
+        let configuration = URLSessionConfiguration.default
+        // A server that never ends its answer must not hold on to a download.
+        configuration.timeoutIntervalForResource = 120
+        downloads = DownloadDelegate(maximumSize: maximumDownloadSize)
+        session = URLSession(configuration: configuration, delegate: downloads, delegateQueue: nil)
         self.fileManager = fileManager
         self.cacheDirectory = cacheDirectory
+    }
+
+    deinit {
+        // The session keeps its delegate until then.
+        session.finishTasksAndInvalidate()
     }
 
     func loadImage(_ remoteURL: URL, completion: @escaping PreviewRemoteImageLoadCompletion) {
@@ -64,13 +77,8 @@ final class PreviewRemoteImageLoader: @unchecked Sendable {
 // public `loadImage` path would require a live URLSession download.
 extension PreviewRemoteImageLoader {
     func startDownload(for remoteURL: URL) {
-        session.downloadTask(with: remoteURL) { [weak self] temporaryURL, response, _ in
+        startDownload(remoteURL) { [weak self] localURL in
             guard let self else { return }
-            let localURL = persistDownloadedImage(
-                from: temporaryURL,
-                remoteURL: remoteURL,
-                response: response,
-            )
             lock.lock()
             let completions = inFlight.removeValue(forKey: remoteURL) ?? []
             if let localURL {
@@ -81,7 +89,14 @@ extension PreviewRemoteImageLoader {
             for completion in completions {
                 dispatch(localURL, completion: completion)
             }
-        }.resume()
+        }
+    }
+
+    /// Calls `completion` on a thread of the session.
+    func startDownload(_ remoteURL: URL, completion: @escaping @Sendable (URL?) -> Void) {
+        downloads.start(session.downloadTask(with: remoteURL)) { [weak self] temporaryURL, response in
+            completion(self?.persistDownloadedImage(from: temporaryURL, remoteURL: remoteURL, response: response))
+        }
     }
 
     func persistDownloadedImage(from temporaryURL: URL?, remoteURL: URL, response: URLResponse?) -> URL? {
@@ -152,5 +167,52 @@ extension PreviewRemoteImageLoader {
         MainContext.idle {
             completion(localURL)
         }
+    }
+}
+
+/// Watches the size of each download, which a completion handler could only
+/// see once all of it is on disk.
+private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    typealias Completion = @Sendable (URL?, URLResponse?) -> Void
+
+    private let maximumSize: Int64
+    private let lock = NSLock()
+    private var completions: [Int: Completion] = [:]
+
+    init(maximumSize: Int64) {
+        self.maximumSize = maximumSize
+    }
+
+    func start(_ task: URLSessionDownloadTask, completion: @escaping Completion) {
+        lock.withLock { completions[task.taskIdentifier] = completion }
+        task.resume()
+    }
+
+    private func finish(_ task: URLSessionTask, with location: URL?) {
+        let completion = lock.withLock { completions.removeValue(forKey: task.taskIdentifier) }
+        completion?(location, task.response)
+    }
+
+    func urlSession(
+        _: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData _: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64,
+    ) {
+        // The expected size is negative when the server does not tell.
+        guard max(totalBytesWritten, totalBytesExpectedToWrite) > maximumSize else { return }
+        downloadTask.cancel()
+        finish(downloadTask, with: nil)
+    }
+
+    func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        let size = (try? FileManager.default.attributesOfItem(atPath: location.path(percentEncoded: false)))?[.size] as? NSNumber
+        // The file goes away when this returns; the completion copies it.
+        finish(downloadTask, with: (size?.int64Value ?? 0) <= maximumSize ? location : nil)
+    }
+
+    func urlSession(_: URLSession, task: URLSessionTask, didCompleteWithError _: (any Error)?) {
+        finish(task, with: nil)
     }
 }

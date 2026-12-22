@@ -436,6 +436,9 @@ msgstr "المستند"
 msgid "Document Menu"
 msgstr "قائمة المستند"
 
+msgid "Downloading the update…"
+msgstr "جارٍ تنزيل التحديث…"
+
 msgid "Drag handles on hover"
 msgstr "مقابض السحب عند المرور"
 

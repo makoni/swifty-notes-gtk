@@ -401,6 +401,9 @@ msgstr "文件"
 msgid "Document Menu"
 msgstr "文件選單"
 
+msgid "Downloading the update…"
+msgstr "正在下載更新…"
+
 msgid "Drag handles on hover"
 msgstr "游標移過時顯示拖曳握把"
 

@@ -144,7 +144,9 @@ final class MainWindow {
     let appImageUpdaterLocator: () -> String?
     /// Runs the updater. Injected for the same reason, and because the real
     /// one rewrites the file the process is running from.
-    let appImageUpdateRunner: (String, [String]) throws -> Void
+    let appImageUpdateRunner: @Sendable (String, [String]) throws -> Void
+    /// An updater is running; another click must not start a second one.
+    var isUpdatingAppImage = false
     let deferredUIActionScheduler: (@escaping @MainActor () -> Void) -> Void
 
     lazy var renameAction = SimpleAction(name: "rename-note") { [weak self] in
@@ -333,7 +335,7 @@ final class MainWindow {
         directoryOpener: @escaping (URL) throws -> Void = MainWindow.openDirectoryInSystemFileManager,
         appImageBundlePath: String? = AppImageInstall.bundlePath,
         appImageUpdaterLocator: @escaping () -> String? = { AppImageInstall.updaterExecutable() },
-        appImageUpdateRunner: @escaping (String, [String]) throws -> Void = MainWindow.runAppImageUpdater,
+        appImageUpdateRunner: @escaping @Sendable (String, [String]) throws -> Void = MainWindow.runAppImageUpdater,
         deferredUIActionScheduler: @escaping (@escaping @MainActor () -> Void) -> Void = { action in
             MainContext.idle { action() }
         },

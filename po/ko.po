@@ -401,6 +401,9 @@ msgstr "문서"
 msgid "Document Menu"
 msgstr "문서 메뉴"
 
+msgid "Downloading the update…"
+msgstr "업데이트 다운로드 중…"
+
 msgid "Drag handles on hover"
 msgstr "포인터를 올리면 드래그 핸들 표시"
 
