@@ -1,4 +1,5 @@
 import Adwaita
+import CAdwaita
 import Foundation
 
 /// In-document find / replace bar, mounted inside the editor and the
@@ -54,6 +55,22 @@ final class FindReplaceBar {
     /// slide it back in without rebuilding any widgets.
     private let replaceRow: Revealer
     private let replaceRowContent: Box
+    /// The find entry with its options and steps beside it, or below it in a
+    /// narrow pane.
+    private let findRow: Box
+    private let findControls: Box
+
+    /// Below this width (in `sp`, so larger text counts) the entries take a
+    /// line of their own. Side by side the find entry would be left with room
+    /// for a few letters, and the close button with none.
+    private static let stackedLayoutWidth = 480.0
+
+    /// The narrowest editor pane leaves less than the buttons take at their
+    /// usual padding.
+    private static let stackedCSSClass = "find-bar-stacked"
+    private static let css = CSSProvider.loadGlobal("""
+    .\(stackedCSSClass) button { padding-left: 5px; padding-right: 5px; }
+    """)
 
     /// Current revealed mode. `setVisible(_:mode:)` is the public way
     /// to mutate this — direct property writes don't ripple through
@@ -157,6 +174,7 @@ final class FindReplaceBar {
     }
 
     init() {
+        _ = Self.css
         root = SearchBar()
         root.showCloseButton = true
 
@@ -183,6 +201,8 @@ final class FindReplaceBar {
         countLabel = Label("")
         countLabel.addCSSClass(.dimLabel)
         countLabel.addCSSClass("caption")
+        // A translation longer than the room gives way, not the buttons.
+        countLabel.ellipsize = PANGO_ELLIPSIZE_END
         countLabel.marginStart = 4
         countLabel.marginEnd = 4
 
@@ -210,20 +230,25 @@ final class FindReplaceBar {
         // primary positive actions). GNOME Text Editor and Builder
         // both render it as a plain button.
 
-        let findRow = Box(orientation: .horizontal, spacing: 6)
+        findControls = Box(orientation: .horizontal, spacing: 6)
+        findControls.append(caseSensitiveToggle)
+        findControls.append(wholeWordToggle)
+        findControls.append(regexToggle)
+        findControls.append(countLabel)
+        findControls.append(prevButton)
+        findControls.append(nextButton)
+        findRow = Box(orientation: .horizontal, spacing: 6)
         findRow.append(findEntry)
-        findRow.append(caseSensitiveToggle)
-        findRow.append(wholeWordToggle)
-        findRow.append(regexToggle)
-        findRow.append(countLabel)
-        findRow.append(prevButton)
-        findRow.append(nextButton)
+        findRow.append(findControls)
+
+        let replaceControls = Box(orientation: .horizontal, spacing: 6)
+        replaceControls.append(replaceButton)
+        replaceControls.append(replaceAllButton)
 
         replaceRowContent = Box(orientation: .horizontal, spacing: 6)
         replaceRowContent.marginTop = 6
         replaceRowContent.append(replaceEntry)
-        replaceRowContent.append(replaceButton)
-        replaceRowContent.append(replaceAllButton)
+        replaceRowContent.append(replaceControls)
 
         replaceRow = Revealer()
         replaceRow.child = replaceRowContent
@@ -235,10 +260,31 @@ final class FindReplaceBar {
         stack.append(findRow)
         stack.append(replaceRow)
 
-        root.child = stack
+        let narrow = Breakpoint.maxWidth(Self.stackedLayoutWidth)
+        let bin = BreakpointBin()
+        bin.child = stack
+        bin.addBreakpoint(narrow)
+        bin.hexpand = true
+        // It asks for a minimum of its own instead of the rows'.
+        bin.setSizeRequest(width: 1, height: 1)
+        root.child = bin
         root.connectEntry(findEntry)
 
+        narrow.onApply { [weak self] in self?.stackRows(true) }
+        narrow.onUnapply { [weak self] in self?.stackRows(false) }
         wireSignals()
+    }
+
+    private func stackRows(_ stacked: Bool) {
+        findControls.spacing = stacked ? 0 : 6
+        if stacked {
+            findControls.addCSSClass(Self.stackedCSSClass)
+        } else {
+            findControls.removeCSSClass(Self.stackedCSSClass)
+        }
+        for row in [findRow, replaceRowContent] {
+            gtk_orientable_set_orientation(row.opaquePointer, stacked ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL)
+        }
     }
 
     /// Open the bar in the requested mode (defaults to find-only),

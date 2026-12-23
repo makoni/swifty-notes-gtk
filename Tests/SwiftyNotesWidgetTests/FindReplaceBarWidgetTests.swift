@@ -1,5 +1,6 @@
 #if !os(macOS)
 import Adwaita
+import CAdwaita
 import Foundation
 @testable import SwiftyNotes
 import Testing
@@ -20,6 +21,58 @@ struct FindReplaceBarWidgetTests {
         #expect(bar.query.isEmpty)
         #expect(bar.replacement.isEmpty)
         #expect(bar.options == SearchOptions())
+    }
+
+    @MainActor
+    private static func frame(of widget: Widget, in ancestor: Widget) -> (x: Double, y: Double, width: Double, height: Double)? {
+        var rect = graphene_rect_t()
+        guard gtk_widget_compute_bounds(widget.widgetPointer, ancestor.widgetPointer, &rect) != 0 else { return nil }
+        return (Double(rect.origin.x), Double(rect.origin.y), Double(rect.size.width), Double(rect.size.height))
+    }
+
+    @Test("Every control fits in the narrowest pane, with room to type", arguments: [PaneLayout.minimumEditorWidth, PaneLayout.minimumPreviewWidth, 900]) @MainActor
+    func everyControlFits(width: Int) throws {
+        let bar = try Self.makeBar(suffix: "fits\(width)")
+        let window = Window()
+        defer { window.destroy() }
+        window.setDefaultSize(width: 1000, height: 400)
+        let pane = Box(orientation: .vertical, spacing: 0)
+        pane.hexpand = true
+        let rest = Box(orientation: .vertical, spacing: 0)
+        rest.setSizeRequest(width: 1000 - width, height: 300)
+        let row = Box(orientation: .horizontal, spacing: 0)
+        row.append(pane)
+        row.append(rest)
+        // What the pane holds below the bar must not decide its width.
+        let content = ScrolledWindow(child: Label("text"))
+        content.vexpand = true
+        pane.append(bar.root)
+        pane.append(content)
+        window.content = row
+        window.present()
+        bar.setVisible(true, mode: .replace)
+        bar.query = "query"
+        bar.setMatchCount(total: 1200, activeDisplayIndex: 1100)
+        MainContext.pump(for: .milliseconds(700))
+
+        #expect(pane.width == width)
+        #expect(bar.findEntry.width >= 150)
+        #expect(bar.replaceEntry.width >= 150)
+        #expect(!gtk_label_get_layout(bar.countLabel.opaquePointer).map { pango_layout_is_ellipsized($0) != 0 }!)
+        let controls: [Widget] = [
+            bar.findEntry, bar.caseSensitiveToggle, bar.wholeWordToggle, bar.regexToggle, bar.countLabel,
+            bar.prevButton, bar.nextButton, bar.replaceEntry, bar.replaceButton, bar.replaceAllButton,
+        ]
+        let contentTop = try #require(Self.frame(of: content, in: pane)).y
+        for control in controls {
+            let bounds = try #require(Self.frame(of: control, in: pane))
+            #expect(bounds.x >= 0 && bounds.x + bounds.width <= Double(width), "\(control.tooltipText ?? "")")
+            #expect(bounds.y + bounds.height <= contentTop)
+        }
+        // Side by side where there is room.
+        let entry = try #require(Self.frame(of: bar.findEntry, in: pane))
+        let next = try #require(Self.frame(of: bar.nextButton, in: pane))
+        #expect((next.y < entry.y + entry.height) == (width == 900))
     }
 
     @Test("setVisible true opens in the requested mode") @MainActor
