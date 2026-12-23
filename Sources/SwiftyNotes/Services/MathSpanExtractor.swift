@@ -54,14 +54,14 @@ public struct MathSpan: Sendable, Equatable {
 ///   line. `$$` opening its line may hold such lines — they are TeX.
 ///
 /// Verbatim regions (never math):
-/// - Fenced code blocks: opening fence of ≥3 `` ` `` or `~` at ≤3 leading
-///   spaces (or any indent inside a list — approximation), closed by a
-///   fence of the same character and ≥ the opening length. A backtick
-///   fence with an info string is accepted as a fence (CommonMark would
-///   treat `` ```python `` as text; deliberate deviation so `` ```math ``
-///   works).
+/// - Fenced code blocks: opening fence of ≥3 `` ` `` or `~` at ≤3 columns
+///   from the margin, or from the content of the list item or quote it is in
+///   (it may follow the item's marker on the same line), closed by a fence of
+///   the same character and ≥ the opening length at such an indent, or by the
+///   end of that item or quote. The info string of a backtick fence holds no
+///   backticks: `` ```a``` `` is inline code.
 /// - Indented code: a line indented ≥4 spaces (tab = 4) after a blank
-///   line or at document start, outside a list. List context is
+///   line, a heading, a rule or a fenced block, or at document start, outside a list. List context is
 ///   approximate: a bullet/ordered marker at ≤3 leading spaces enters a
 ///   list, an unindented non-list line leaves it, blank lines do not end
 ///   it.
@@ -187,19 +187,20 @@ enum MathSpanExtractor {
 
         for line in lines {
             if let current = fence {
-                if isClosingFence(scalars: scalars, line: line, state: current) {
-                    emitFence(scalars: scalars, state: current, blockEnd: line.end, spans: &spans, output: &output)
-                    codeBlocks.append(current.blockStart..<line.end)
-                    fence = nil
-                } else {
-                    fence = FenceState(
-                        char: current.char, length: current.length, isMath: current.isMath,
-                        blockStart: current.blockStart, contentStart: current.contentStart,
-                        contentEnd: line.end,
-                    )
+                if fenceContinues(scalars: scalars, line: line, state: current) {
+                    if isClosingFence(scalars: scalars, line: line, state: current) {
+                        emitFence(scalars: scalars, state: current, blockEnd: line.end, spans: &spans, output: &output)
+                        codeBlocks.append(current.lineStart..<line.end)
+                        fence = nil
+                    } else {
+                        fence?.contentEnd = line.end
+                    }
+                    continue
                 }
-                previousLineWasBlank = false
-                continue
+                // The item or quote it was in is over, and the fence with it.
+                emitFence(scalars: scalars, state: current, blockEnd: line.start, spans: &spans, output: &output)
+                codeBlocks.append(current.lineStart..<line.start)
+                fence = nil
             }
 
             let isBlank = isBlankLine(scalars: scalars, line: line)
@@ -217,13 +218,21 @@ enum MathSpanExtractor {
                 closeCodeBlock()
             }
 
-            if let open = fenceOpenInfo(scalars: scalars, line: line, inList: listContentIndent != nil) {
+            if let open = fenceOpenInfo(scalars: scalars, line: line, listIndents: listIndents) {
                 flushFreeText()
-                fence = FenceState(
-                    char: open.char, length: open.length, isMath: open.isMath,
-                    blockStart: line.start, contentStart: line.end, contentEnd: line.end,
-                )
-                previousLineWasBlank = false
+                // The markers of the items that open on this line.
+                output.append(contentsOf: scalars[line.start..<open.blockStart])
+                fence = open
+                if open.quoteDepth == 0 {
+                    listIndents.removeAll { $0 > open.containerIndent }
+                    if open.containerIndent > 0, listIndents.last != open.containerIndent {
+                        listIndents.append(open.containerIndent)
+                    }
+                }
+                // What follows the fence starts a block of its own, as it does
+                // after a blank line.
+                previousLineWasBlank = true
+                previousQuoteDepth = open.quoteDepth
                 continue
             }
 
@@ -260,6 +269,8 @@ enum MathSpanExtractor {
             case .wholeBlock:
                 boundaries.append(line.start)
                 boundaries.append(line.end)
+                // The next line cannot continue it.
+                previousLineWasBlank = true
             }
             if let indent = listItemContentIndent(scalars: scalars, line: line, inList: listContentIndent != nil) {
                 // A marker belongs to the item whose content it is indented into.
@@ -276,7 +287,7 @@ enum MathSpanExtractor {
 
         if let current = fence {
             emitFence(scalars: scalars, state: current, blockEnd: scalars.count, spans: &spans, output: &output)
-            codeBlocks.append(current.blockStart..<scalars.count)
+            codeBlocks.append(current.lineStart..<scalars.count)
         }
 
         return Extraction(
@@ -689,9 +700,17 @@ enum MathSpanExtractor {
     // MARK: - Fences and lines
 
     private struct FenceState {
-        let char: UInt32
+        let char: Unicode.Scalar
         let length: Int
         let isMath: Bool
+        /// The columns the fence is in from the margin: the content of its list
+        /// item starts there.
+        let containerIndent: Int
+        /// How many quotes the fence is in.
+        let quoteDepth: Int
+        /// The first scalar of the fence's line.
+        let lineStart: Int
+        /// The same, or the fence itself after a list marker.
         let blockStart: Int
         let contentStart: Int
         var contentEnd: Int
@@ -735,51 +754,72 @@ enum MathSpanExtractor {
         }
     }
 
-    private static func fenceOpenInfo(
-        scalars: [Unicode.Scalar], line: LineBounds, inList: Bool,
-    ) -> (char: UInt32, length: Int, isMath: Bool)? {
-        var i = line.start
-        var spaces = 0
-        while i < line.contentEnd, scalars[i].value == 0x20 {
-            i += 1
-            spaces += 1
+    /// Skips spaces and tabs from `index`, which is at `column`, and returns
+    /// where they end. A tab reaches to the next multiple of four columns.
+    private static func skippingBlanks(
+        _ scalars: [Unicode.Scalar], from index: Int, end: Int, column: Int = 0,
+    ) -> (index: Int, column: Int) {
+        var index = index
+        var column = column
+        while index < end {
+            if scalars[index] == " " { column += 1 } else if scalars[index] == "\t" { column += 4 - column % 4 } else { break }
+            index += 1
         }
-        guard spaces <= 3 || inList, i < line.contentEnd else { return nil }
-        let c = scalars[i].value
-        guard c == 0x60 || c == 0x7E else { return nil }
-        var j = i
-        while j < line.contentEnd, scalars[j].value == c { j += 1 }
-        let length = j - i
-        guard length >= 3 else { return nil }
-        // Info string: first word `math` (case-insensitive) → math fence.
-        var k = j
-        while k < line.contentEnd, scalars[k].value == 0x20 || scalars[k].value == 0x09 { k += 1 }
-        var isMath = false
-        if k < line.contentEnd {
-            var wordEnd = k
-            while wordEnd < line.contentEnd,
-                  scalars[wordEnd].value != 0x20 && scalars[wordEnd].value != 0x09
-            {
-                wordEnd += 1
-            }
-            isMath = string(from: scalars[k..<wordEnd]).lowercased() == "math"
+        return (index, column)
+    }
+
+    /// The fence `line` opens, if any. `listIndents` are the columns the
+    /// content of each open list item starts at.
+    private static func fenceOpenInfo(scalars: [Unicode.Scalar], line: LineBounds, listIndents: [Int]) -> FenceState? {
+        let quote = quoteMarkers(scalars: scalars, from: line.start, end: line.contentEnd, maxDepth: .max)
+        var (start, column) = skippingBlanks(scalars, from: quote.end, end: line.contentEnd)
+        var containerIndent = quote.depth > 0 ? 0 : listIndents.last { $0 <= column } ?? 0
+        guard column - containerIndent <= 3 else { return nil }
+        // List items may open on the same line: `- ```swift`.
+        var blockStart = line.start
+        while let marker = listMarkerEnd(scalars: scalars, from: start, end: line.contentEnd) {
+            let content = skippingBlanks(scalars, from: marker, end: line.contentEnd, column: column + marker - start)
+            let gap = content.column - (column + marker - start)
+            // More than four columns are indented code after the marker.
+            guard (1...4).contains(gap) else { return nil }
+            (start, column) = content
+            containerIndent = column
+            blockStart = start
         }
-        return (c, length, isMath)
+        guard start < line.contentEnd, scalars[start] == "`" || scalars[start] == "~" else { return nil }
+        let char = scalars[start]
+        var end = start
+        while end < line.contentEnd, scalars[end] == char { end += 1 }
+        guard end - start >= 3 else { return nil }
+        let info = scalars[end..<line.contentEnd]
+        guard char != "`" || !info.contains("`") else { return nil }
+        // Info string: first word `math` (case-insensitive) → math fence. In a
+        // quote the lines of the block have markers of their own; it stays code.
+        let word = info.drop { $0 == " " || $0 == "\t" }.prefix { $0 != " " && $0 != "\t" }
+        return FenceState(
+            char: char, length: end - start,
+            isMath: quote.depth == 0 && string(from: word).lowercased() == "math",
+            containerIndent: containerIndent, quoteDepth: quote.depth,
+            lineStart: line.start, blockStart: blockStart, contentStart: line.end, contentEnd: line.end,
+        )
+    }
+
+    /// Whether `line` is still inside the list item or quote of the fence.
+    private static func fenceContinues(scalars: [Unicode.Scalar], line: LineBounds, state: FenceState) -> Bool {
+        if state.quoteDepth > 0 {
+            return quoteMarkers(scalars: scalars, from: line.start, end: line.contentEnd, maxDepth: state.quoteDepth).depth == state.quoteDepth
+        }
+        return state.containerIndent == 0 || isBlankLine(scalars: scalars, line: line)
+            || leadingWidth(scalars: scalars, line: line) >= state.containerIndent
     }
 
     private static func isClosingFence(scalars: [Unicode.Scalar], line: LineBounds, state: FenceState) -> Bool {
-        var i = line.start
-        var spaces = 0
-        while i < line.contentEnd, scalars[i].value == 0x20 {
-            i += 1
-            spaces += 1
-        }
-        guard spaces <= 3 else { return false }
-        var j = i
-        while j < line.contentEnd, scalars[j].value == state.char { j += 1 }
-        let length = j - i
-        while j < line.contentEnd, scalars[j].value == 0x20 { j += 1 }
-        return length >= state.length && j == line.contentEnd
+        let content = quoteMarkers(scalars: scalars, from: line.start, end: line.contentEnd, maxDepth: state.quoteDepth).end
+        let (start, column) = skippingBlanks(scalars, from: content, end: line.contentEnd)
+        guard column - state.containerIndent <= 3 else { return false }
+        var end = start
+        while end < line.contentEnd, scalars[end] == state.char { end += 1 }
+        return end - start >= state.length && isTrailingSpaceOnly(scalars: scalars, from: end, end: line.contentEnd)
     }
 
     private static func trimmedTeX(scalars: [Unicode.Scalar], range: Range<Int>) -> String {
@@ -918,8 +958,8 @@ enum MathSpanExtractor {
         case none
         /// The start of another block: a span may not continue into it.
         case startsBlock
-        /// A block of one line (an ATX heading): a span may neither continue
-        /// into it nor out of it.
+        /// A line no paragraph runs through (an ATX heading, a thematic break):
+        /// a span may neither continue into it nor out of it.
         case wholeBlock
     }
 
@@ -950,7 +990,8 @@ enum MathSpanExtractor {
             var runEnd = i
             while runEnd < line.contentEnd, scalars[runEnd] == first { runEnd += 1 }
             if first == "=" || first == "-", isTrailingSpaceOnly(scalars: scalars, from: runEnd, end: line.contentEnd) {
-                return .startsBlock
+                // Three dashes that underline nothing are a thematic break.
+                return first == "-" && runEnd - i >= 3 ? .wholeBlock : .startsBlock
             }
             // A thematic break: three or more of `-`, `*` or `_`, with
             // spaces between allowed.
@@ -960,7 +1001,7 @@ enum MathSpanExtractor {
                 if scalars[j] == first { count += 1 }
                 j += 1
             }
-            if first != "=", count >= 3, j == line.contentEnd { return .startsBlock }
+            if first != "=", count >= 3, j == line.contentEnd { return .wholeBlock }
         }
         if quoteDepth > previousQuoteDepth { return .startsBlock }
         if let contentIndent = listItemContentIndent(scalars: scalars, line: line, inList: inList) {
@@ -984,17 +1025,18 @@ enum MathSpanExtractor {
     }
 
     private static func leadingWidth(scalars: [Unicode.Scalar], line: LineBounds) -> Int {
-        var width = 0
-        for i in line.start..<line.contentEnd {
-            if scalars[i].value == 0x20 {
-                width += 1
-            } else if scalars[i].value == 0x09 {
-                width += 4
-            } else {
-                break
-            }
-        }
-        return width
+        skippingBlanks(scalars, from: line.start, end: line.contentEnd).column
+    }
+
+    /// Where the list marker (`-`, `*`, `+`, `1.`, `1)`) that starts at `start`
+    /// ends, if there is one.
+    private static func listMarkerEnd(scalars: [Unicode.Scalar], from start: Int, end: Int) -> Int? {
+        guard start < end else { return nil }
+        if scalars[start] == "-" || scalars[start] == "*" || scalars[start] == "+" { return start + 1 }
+        var j = start
+        while j < end, ("0"..."9").contains(scalars[j]) { j += 1 }
+        guard j > start, j - start <= 9, j < end, scalars[j] == "." || scalars[j] == ")" else { return nil }
+        return j + 1
     }
 
     /// Bullet/ordered list marker at ≤3 leading spaces (the same shape the
@@ -1009,18 +1051,7 @@ enum MathSpanExtractor {
             spaces += 1
         }
         guard spaces <= 3 || inList, i < line.contentEnd else { return nil }
-        let c = scalars[i].value
-        var markerEnd: Int
-        if c == 0x2D || c == 0x2A || c == 0x2B { // - * +
-            markerEnd = i + 1
-        } else {
-            var j = i
-            while j < line.contentEnd, (0x30...0x39).contains(scalars[j].value) { j += 1 }
-            guard j > i, j - i <= 9, j < line.contentEnd else { return nil }
-            let punct = scalars[j].value
-            guard punct == 0x2E || punct == 0x29 else { return nil }
-            markerEnd = j + 1
-        }
+        guard let markerEnd = listMarkerEnd(scalars: scalars, from: i, end: line.contentEnd) else { return nil }
         guard markerEnd < line.contentEnd, scalars[markerEnd].value == 0x20 else { return nil }
         var gap = 0
         while markerEnd + gap < line.contentEnd, scalars[markerEnd + gap].value == 0x20 { gap += 1 }

@@ -9,7 +9,10 @@ struct HTMLSubsetParser {
         "th", "thead", "tr", "ul",
     ]
 
-    func parse(_ html: String) -> [HTMLNode] {
+    func parse(_ text: String) -> [HTMLNode] {
+        // Code points, not Characters: a combining mark or a zero-width joiner
+        // right after a tag forms one Character with its `>`.
+        let html = text.unicodeScalars
         let root = HTMLNode.element(name: "root", attributes: [:])
         var stack: [HTMLNode] = [root]
         // Raw HTML nests without the Markdown parser's knowledge. Deeper
@@ -53,7 +56,7 @@ struct HTMLSubsetParser {
             }
 
             let nextTag = html[index...].firstIndex(of: "<") ?? html.endIndex
-            // `HTMLFormatter` escapes text, inline code and code blocks; the
+            // `PreviewHTMLFormatter` escapes text, inline code and code blocks; the
             // builder reads text nodes as plain text.
             let text = decodingHTMLEntities(String(html[index ..< nextTag]))
             if !text.isEmpty {
@@ -67,17 +70,17 @@ struct HTMLSubsetParser {
 
     /// A cheap look at the name, before the token is copied and parsed. `token`
     /// can be long: it runs to the next `>`, wherever that is.
-    private func startsSupportedTag(_ token: Substring) -> Bool {
-        var rest = token.dropFirst().drop(while: \.isWhitespace)
+    private func startsSupportedTag(_ token: Substring.UnicodeScalarView) -> Bool {
+        var rest = token.dropFirst().drop(while: \.properties.isWhitespace)
         if rest.first == "/" {
-            rest = rest.dropFirst().drop(while: \.isWhitespace)
+            rest = rest.dropFirst().drop(while: \.properties.isWhitespace)
         }
         // One character more than the longest name.
-        let name = rest.prefix(11).prefix { !$0.isWhitespace && $0 != "/" && $0 != ">" }
-        guard supportedTags.contains(name.lowercased()) else { return false }
+        let name = rest.prefix(11).prefix { !$0.properties.isWhitespace && $0 != "/" && $0 != ">" }
+        guard supportedTags.contains(String(name).lowercased()) else { return false }
         rest = rest[name.endIndex...]
         guard rest.first == "/" else { return true }
-        return rest.dropFirst().drop(while: \.isWhitespace).first == ">"
+        return rest.dropFirst().drop(while: \.properties.isWhitespace).first == ">"
     }
 
     func parseTag(_ token: String) -> ParsedTag? {
@@ -128,7 +131,7 @@ struct HTMLSubsetParser {
                   let keyRange = Range(match.range(at: 1), in: input) else { return }
             let key = String(input[keyRange]).lowercased()
             let value = if let valueRange = Range(match.range(at: 2), in: input) {
-                String(input[valueRange])
+                decodingHTMLEntities(String(input[valueRange]))
             } else {
                 ""
             }
@@ -206,9 +209,8 @@ final class HTMLNode {
     }
 }
 
-/// Decodes the entities swift-markdown's `HTMLFormatter` writes for text,
-/// inline code and code blocks (`&amp;`, `&lt;`, `&gt;`), plus `&quot;`,
-/// `&apos;` and numeric references, which raw HTML in a note uses as well. Anything
+/// Decodes the entities ``PreviewHTMLFormatter`` writes for text, code and
+/// attribute values (`&amp;`, `&lt;`, `&gt;`, `&quot;`), plus `&apos;` and numeric references, which raw HTML in a note uses as well. Anything
 /// else — another named entity, a malformed or out-of-range reference — stays
 /// as written.
 func decodingHTMLEntities(_ text: String) -> String {

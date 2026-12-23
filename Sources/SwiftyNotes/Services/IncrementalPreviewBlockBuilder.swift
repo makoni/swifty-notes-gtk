@@ -7,7 +7,7 @@ import Foundation
 /// The incremental path is intentionally conservative: it only activates
 /// for documents that segment cleanly into 1:1 heading / paragraph /
 /// blockquote / thematic-break blocks. Anything involving lists, tables,
-/// images, code fences, task markers, or other structural markdown falls
+/// images, code fences, task markers, link definitions, or other structural markdown falls
 /// back to the existing full render pipeline.
 struct IncrementalPreviewBlockBuilder {
     private struct Snapshot {
@@ -176,7 +176,8 @@ struct IncrementalPreviewBlockBuilder {
         darkAppearance: Bool,
         renderEmojiShortcodes: Bool,
     ) -> [RenderedBlock]? {
-        guard oldBlocks.count == oldSegments.count else { return nil }
+        // A note without text shows a message, which the full render adds.
+        guard oldBlocks.count == oldSegments.count, !newSegments.isEmpty else { return nil }
 
         let diff = SegmentDiff.between(old: oldSegments, new: newSegments)
         guard diff.hasChanges else { return oldBlocks }
@@ -272,6 +273,13 @@ struct IncrementalPreviewBlockBuilder {
         guard !lines.isEmpty else { return nil }
 
         if lines.contains(where: lineHasUnsafeStructure(_:)) {
+            return nil
+        }
+
+        // A link definition (`[label]: address`) reaches every other segment.
+        // One opens a paragraph, possibly in a quote, and its label may go on
+        // over several lines.
+        if markdown.contains("]:"), lines.contains(where: { $0.drop { $0 == ">" || $0.isWhitespace }.first == "[" }) {
             return nil
         }
 

@@ -9,29 +9,6 @@ final class HTMLPreviewDocumentBuilder {
     /// text builder so it can skip substitution while descending into code.
     let renderEmojiShortcodes: Bool
 
-    /// Per-item metadata recovered from the source markdown in
-    /// document order. Order matches `HTMLFormatter`'s depth-first
-    /// `<li>` emission so the HTML processor can pop one entry per
-    /// list item it walks.
-    ///
-    /// - `loose`: this specific item is preceded by a blank line in
-    ///   its list, so the preview should add paragraph-style top
-    ///   spacing. The flag is per-item — not per-list — so contiguous
-    ///   tight runs stay together while only blank-separated items
-    ///   push apart.
-    /// - `ordinalRestart`: only set on ordered-list items that follow
-    ///   a blank line and re-state an explicit number. CommonMark
-    ///   merges `1. a\n2. b\n\n1. c` into one list with auto-numbered
-    ///   `1, 2, 3` — but the author's `1.` after the blank is a clear
-    ///   intent to start a fresh logical group, so we honour it by
-    ///   resetting the visual ordinal to that value.
-    private struct ListItemMeta {
-        let loose: Bool
-        let ordinalRestart: Int?
-    }
-
-    private var listItemMetadata: [ListItemMeta] = []
-    private var listItemMetadataCursor = 0
     /// The index the next checkbox `<li>` gets: its 0-based position among
     /// the parser's task items (``TaskListToggle/taskItemLines(in:)``),
     /// which is what the preview's checkbox click hands to
@@ -41,6 +18,10 @@ final class HTMLPreviewDocumentBuilder {
     /// Math spans cut out of the source before parsing; the placeholders
     /// survive the HTML pass and are restored by ``restoringMathSpans``.
     private var mathSpans: [MathSpan] = []
+    /// The note, and where each span was in it (Unicode scalars): what code
+    /// shows in place of a placeholder.
+    private var mathSource = ""
+    private var mathRanges: [Range<Int>] = []
 
     init(darkAppearance: Bool, renderEmojiShortcodes: Bool = true) {
         self.darkAppearance = darkAppearance
@@ -64,16 +45,16 @@ final class HTMLPreviewDocumentBuilder {
             let tex = span.tex.replacingOccurrences(of: "\r\n", with: span.isDisplay ? "\n" : " ")
             return MathSpan(tex: tex.replacingOccurrences(of: "\r", with: ""), isDisplay: span.isDisplay)
         }
+        mathSource = extraction.source
+        mathRanges = extraction.located.map(\.source)
         guard let document = MarkdownDocumentParser.document(parsing: source) else {
             // Nested too deeply to walk. Its text as it is written still beats
             // an empty pane.
             return restoringMathSpans(in: [.paragraph(.plain(source))])
         }
-        listItemMetadata = collectListItemMetadata(from: source)
-        listItemMetadataCursor = 0
         let sourceTaskCount = TaskListToggle.taskItemLines(in: document).count
         taskCheckboxCursor = 0
-        let html = HTMLFormatter.format(document)
+        let html = PreviewHTMLFormatter.format(document, source: source)
         let nodes = HTMLSubsetParser().parse(html)
         let documentBlocks = blocks(from: nodes, listDepth: 0)
         // Every checkbox `<li>` took the next task index. If their number
@@ -82,12 +63,7 @@ final class HTMLPreviewDocumentBuilder {
         // click would then flip (and save) the wrong line, so none is
         // offered.
         let taskIndicesMatchSource = taskCheckboxCursor == sourceTaskCount
-        let restored = restoringMathSpans(
-            in: restoringImageMetadata(
-                in: restoringTaskListMarkers(in: documentBlocks, markdown: source),
-                markdown: source,
-            ),
-        )
+        let restored = restoringMathSpans(in: documentBlocks)
         let rendered = taskIndicesMatchSource ? restored : restored.map(Self.droppingTaskIndex)
         if rendered.isEmpty, source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return [.paragraph(.plain("Nothing to preview yet.".localized))]
@@ -101,102 +77,6 @@ final class HTMLPreviewDocumentBuilder {
             return block
         }
         return .listItem(text: text, depth: depth, marker: marker, loose: loose)
-    }
-
-    /// Walks the source markdown and emits one ``ListItemMeta`` per
-    /// list item in document order. See ``listItemMetadata`` for what
-    /// each field carries.
-    private func collectListItemMetadata(from markdown: String) -> [ListItemMeta] {
-        struct OpenList {
-            let indent: Int
-            var sawBlank: Bool
-        }
-        var results: [ListItemMeta] = []
-        var stack: [OpenList] = []
-        for line in markdown.components(separatedBy: "\n") {
-            let leading = Self.leadingSpaceWidth(of: line)
-            let trimmed = line.drop(while: { $0 == " " || $0 == "\t" })
-            if trimmed.isEmpty {
-                for i in stack.indices {
-                    stack[i].sawBlank = true
-                }
-                continue
-            }
-            if let marker = Self.parseListMarker(trimmed) {
-                while let top = stack.last, top.indent > leading {
-                    stack.removeLast()
-                }
-                if let top = stack.last, top.indent == leading {
-                    let loose = top.sawBlank
-                    let restart: Int? = {
-                        // An explicit ordered marker after a blank
-                        // line within the same list means the author
-                        // is restarting the count — usually `1.`, but
-                        // honour any explicit number they typed.
-                        guard loose, case let .ordered(number) = marker else { return nil }
-                        return number
-                    }()
-                    results.append(ListItemMeta(loose: loose, ordinalRestart: restart))
-                    stack[stack.count - 1].sawBlank = false
-                } else {
-                    results.append(ListItemMeta(loose: false, ordinalRestart: nil))
-                    stack.append(OpenList(indent: leading, sawBlank: false))
-                }
-            } else if leading <= (stack.last?.indent ?? Int.max) {
-                while let top = stack.last, top.indent >= leading {
-                    stack.removeLast()
-                }
-            }
-        }
-        return results
-    }
-
-    private static func leadingSpaceWidth(of line: String) -> Int {
-        var count = 0
-        for char in line {
-            if char == " " {
-                count += 1
-            } else if char == "\t" {
-                count += 4
-            } else {
-                break
-            }
-        }
-        return count
-    }
-
-    private enum SourceListMarker {
-        case bullet
-        case ordered(Int)
-    }
-
-    private static func parseListMarker(_ trimmed: Substring) -> SourceListMarker? {
-        if let first = trimmed.first, first == "-" || first == "*" || first == "+" {
-            let next = trimmed.index(after: trimmed.startIndex)
-            if next == trimmed.endIndex { return nil }
-            return trimmed[next] == " " ? .bullet : nil
-        }
-        var index = trimmed.startIndex
-        while index < trimmed.endIndex, trimmed[index].isNumber {
-            index = trimmed.index(after: index)
-        }
-        guard index != trimmed.startIndex, index < trimmed.endIndex else { return nil }
-        let punct = trimmed[index]
-        guard punct == "." || punct == ")" else { return nil }
-        let afterPunct = trimmed.index(after: index)
-        guard afterPunct < trimmed.endIndex, trimmed[afterPunct] == " " else { return nil }
-        let digits = trimmed[trimmed.startIndex..<index]
-        guard digits.count <= 9 else { return nil }
-        return Int(String(digits)).map { .ordered($0) }
-    }
-
-    private func consumeNextListItemMetadata() -> ListItemMeta {
-        guard listItemMetadataCursor < listItemMetadata.count else {
-            return ListItemMeta(loose: false, ordinalRestart: nil)
-        }
-        let value = listItemMetadata[listItemMetadataCursor]
-        listItemMetadataCursor += 1
-        return value
     }
 
     func blocks(from nodes: [HTMLNode], listDepth: Int) -> [RenderedBlock] {
@@ -287,14 +167,10 @@ final class HTMLPreviewDocumentBuilder {
         var ordinal = startIndex
 
         for node in nodes where node.name == "li" {
-            // Pop the per-item metadata in source order so each
-            // `<li>` emitted by HTMLFormatter aligns with the
-            // corresponding line in the source scan.
-            let meta = consumeNextListItemMetadata()
-            if let restart = meta.ordinalRestart {
-                ordinal = restart
+            if let restart = node.attributes[PreviewHTMLFormatter.Attribute.restart] {
+                ordinal = Self.listStart(restart)
             }
-            let itemIsLoose = meta.loose
+            let itemIsLoose = node.attributes[PreviewHTMLFormatter.Attribute.loose] != nil
             let checkboxNode = firstCheckboxNode(in: node.children)
 
             let checkboxMarker: String? = if let checkboxNode {
@@ -363,8 +239,8 @@ final class HTMLPreviewDocumentBuilder {
                 "-"
             }
 
-            // Trim the trailing whitespace/newline that swift-markdown's
-            // HTMLFormatter leaves on tight `<li>foo\n</li>` text nodes —
+            // Trim the trailing whitespace/newline that
+            // `PreviewHTMLFormatter` leaves on tight `<li>foo\n</li>` text nodes —
             // an unstripped `\n` makes a wrapping Pango label render a
             // spurious empty second line, which doubles the row height
             // and is what made every bullet list look "loose" in the
@@ -722,119 +598,6 @@ final class HTMLPreviewDocumentBuilder {
         }.joined()
     }
 
-    func restoringTaskListMarkers(in blocks: [RenderedBlock], markdown: String) -> [RenderedBlock] {
-        let taskItems = taskListItems(from: markdown)
-        guard !taskItems.isEmpty else { return blocks }
-
-        var restored: [RenderedBlock] = []
-        var nextTaskIndex = 0
-
-        for block in blocks {
-            guard nextTaskIndex < taskItems.count else {
-                restored.append(block)
-                continue
-            }
-
-            let taskItem = taskItems[nextTaskIndex]
-            switch block {
-            case let .paragraph(text)
-                where text.plainText.trimmingCharacters(in: .whitespacesAndNewlines) == taskItem.text:
-                restored.append(.listItem(
-                    text: text,
-                    depth: taskItem.depth,
-                    marker: taskItem.checked ? "[x]" : "[ ]",
-                ))
-                nextTaskIndex += 1
-            default:
-                restored.append(block)
-            }
-        }
-
-        return restored
-    }
-
-    func taskListItems(from markdown: String) -> [TaskListItem] {
-        markdown
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .compactMap { line -> TaskListItem? in
-                let indentation = line.prefix { $0 == " " || $0 == "\t" }
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                guard let match = trimmed.wholeMatch(of: /^(?:[-+*]|\d+\.)\s+\[([xX ])\]\s+(.+)$/) else {
-                    return nil
-                }
-
-                let checked = match.1.lowercased() == "x"
-                let text = normalizedTaskListText(from: String(match.2))
-                let depth = indentation.reduce(into: 0) { partial, character in
-                    partial += character == "\t" ? 1 : 0
-                    if character == " " {
-                        partial += 1
-                    }
-                } / 2
-
-                return TaskListItem(
-                    depth: depth,
-                    checked: checked,
-                    text: text,
-                )
-            }
-    }
-
-    func normalizedTaskListText(from markdown: String) -> String {
-        let html = HTMLFormatter.format(markdown)
-        let nodes = HTMLSubsetParser().parse(html)
-        return blockText(from: blocks(from: nodes, listDepth: 0))
-            .plainText
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    func restoringImageMetadata(in blocks: [RenderedBlock], markdown: String) -> [RenderedBlock] {
-        let images = markdownImages(from: markdown)
-        guard !images.isEmpty else { return blocks }
-
-        var restored: [RenderedBlock] = []
-        var nextImageIndex = 0
-
-        for block in blocks {
-            switch block {
-            case let .image(alt, source, title, style) where nextImageIndex < images.count:
-                let markdownImage = images[nextImageIndex]
-                restored.append(.image(
-                    alt: alt.isEmpty ? markdownImage.alt : alt,
-                    source: source ?? markdownImage.source,
-                    title: title ?? markdownImage.title,
-                    style: style,
-                ))
-                nextImageIndex += 1
-            case let .imageGroup(items, style):
-                var restoredItems: [RenderedImageItem] = []
-                restoredItems.reserveCapacity(items.count)
-
-                for item in items {
-                    guard nextImageIndex < images.count else {
-                        restoredItems.append(item)
-                        continue
-                    }
-
-                    let markdownImage = images[nextImageIndex]
-                    restoredItems.append(.init(
-                        alt: item.alt.isEmpty ? markdownImage.alt : item.alt,
-                        source: item.source ?? markdownImage.source,
-                        title: item.title ?? markdownImage.title,
-                        linkDestination: item.linkDestination,
-                    ))
-                    nextImageIndex += 1
-                }
-
-                restored.append(.imageGroup(items: restoredItems, style: style))
-            default:
-                restored.append(block)
-            }
-        }
-
-        return restored
-    }
-
     /// Puts the extracted math back where the text landed.
     ///
     /// - A paragraph whose plain text is *exactly* one display span's
@@ -897,7 +660,9 @@ final class HTMLPreviewDocumentBuilder {
                 },
                 style: style,
             )
-        case .math, .codeBlock, .thematicBreak:
+        case let .codeBlock(code, language):
+            return .codeBlock(code: restoredCode(code), language: language.map(restoredMathSource))
+        case .math, .thematicBreak:
             return block
         }
     }
@@ -908,6 +673,30 @@ final class HTMLPreviewDocumentBuilder {
         MathSpanExtractor.replacingPlaceholders(in: text) { index in
             index < mathSpans.count ? delimitedSource(of: mathSpans[index]) : nil
         }
+    }
+
+    /// Code with every placeholder replaced by the text it was cut from. The
+    /// scan finds math in code only where it sees the start or the end of the
+    /// block elsewhere than the parser does.
+    private func restoredCode(_ code: String) -> String {
+        let occurrences = MathSpanExtractor.spanIndices(in: code)
+        guard !occurrences.isEmpty else { return code }
+        let scalars = Array(code.unicodeScalars)
+        let source = Array(mathSource.unicodeScalars)
+        var result = String.UnicodeScalarView()
+        var cursor = 0
+        for occurrence in occurrences where mathRanges.indices.contains(occurrence.index) {
+            result.append(contentsOf: scalars[cursor ..< occurrence.range.lowerBound])
+            let written = source[mathRanges[occurrence.index]]
+            result.append(contentsOf: written)
+            // The line breaks of the span follow its placeholder.
+            cursor = occurrence.range.upperBound
+            for _ in written.filter({ $0 == "\n" }) {
+                if cursor < scalars.count, scalars[cursor] == "\n" { cursor += 1 }
+            }
+        }
+        result.append(contentsOf: scalars[cursor...])
+        return String(result).normalizingLineBreaks
     }
 
     /// The span as it was written: `$$tex$$` for display math, `$tex$`
@@ -983,14 +772,7 @@ final class HTMLPreviewDocumentBuilder {
         return RenderedText(markup: markup, plainText: plainText, mathSpans: found)
     }
 
-    func markdownImages(from markdown: String) -> [MarkdownImageMetadata] {
-        var collector = MarkdownImageCollector()
-        guard let document = MarkdownDocumentParser.document(parsing: markdown) else { return [] }
-        collector.visit(document)
-        return collector.images
-    }
-
-    /// The checkbox of a task `<li>`: `HTMLFormatter` writes it as the
+    /// The checkbox of a task `<li>`: `PreviewHTMLFormatter` writes it as the
     /// item's own child. A checkbox further down belongs to a nested item,
     /// which is not what makes this one a task.
     func firstCheckboxNode(in nodes: [HTMLNode]) -> HTMLNode? {
@@ -1003,34 +785,10 @@ final class HTMLPreviewDocumentBuilder {
         return "<span font_family=\"monospace\" background=\"\(background)\" foreground=\"\(foreground)\">\(escapedText)</span>"
     }
 
-    struct TaskListItem {
-        let depth: Int
-        let checked: Bool
-        let text: String
-    }
 }
 
 private extension Array {
     var only: Element? {
         count == 1 ? self[0] : nil
-    }
-}
-
-struct MarkdownImageMetadata {
-    let alt: String
-    let source: String?
-    let title: String?
-}
-
-struct MarkdownImageCollector: MarkupWalker {
-    var images: [MarkdownImageMetadata] = []
-
-    mutating func visitImage(_ image: Markdown.Image) {
-        images.append(.init(
-            alt: image.plainText,
-            source: image.source,
-            title: image.title,
-        ))
-        descendInto(image)
     }
 }

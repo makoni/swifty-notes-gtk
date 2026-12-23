@@ -84,7 +84,7 @@ public enum TaskListToggle {
 }
 
 /// Collects the first line of every list item that carries a checkbox,
-/// in document order — the order `HTMLFormatter` emits their `<li>`s.
+/// in document order — the order `PreviewHTMLFormatter` emits their `<li>`s.
 private struct TaskItemCollector: MarkupWalker {
     var lines: [Int] = []
 
