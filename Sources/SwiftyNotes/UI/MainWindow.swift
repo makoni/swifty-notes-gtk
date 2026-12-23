@@ -202,6 +202,11 @@ final class MainWindow {
     /// The note whose text and undo history the editor holds; `nil` for a
     /// trashed note or none.
     var editorNoteID: UUID?
+    /// The preview has yet to render the text the editor was given last, which
+    /// is another note's: its reader starts at the top.
+    var previewOpensAnotherNote = false
+    /// The last look at the notes directory failed, and the user knows.
+    var reportedExternalCheckFailure = false
     /// See ``reportUnreadableNotes()``.
     var reportedUnreadableNotes: Set<UnreadableNote> = []
     #if DEBUG
@@ -212,6 +217,8 @@ final class MainWindow {
     /// Used to gate the read-only-editor + banner state and to wire
     /// the banner's Restore button back to the right note.
     var previewedTrashedNoteID: UUID?
+    /// See ``attachSidebarDnD()``.
+    var hasRootDropTarget = false
     var sidebarHoverExpandTimer: SourceID?
     var sidebarHoverExpandFolder: String?
     var folderContextMenu: Popover?
@@ -238,7 +245,13 @@ final class MainWindow {
             // If a preview find bar is currently active, refresh its
             // cache against the new block list so step navigation
             // doesn't land on a stale block index.
-            refreshPreviewSearchAfterRerender()
+            if previewOpensAnotherNote {
+                previewOpensAnotherNote = false
+                preview.scrollToTop()
+                findReplace.onPreviewOpenedAnotherNote()
+            } else {
+                refreshPreviewSearchAfterRerender()
+            }
         },
         fallbackBaseDirectory: { [weak self] in
             self?.repository.notesDirectoryURL ?? FileManager.default.temporaryDirectory

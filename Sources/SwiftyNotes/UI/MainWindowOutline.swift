@@ -37,14 +37,15 @@ extension MainWindow {
     /// state doesn't churn under the user if the editor changes
     /// underneath them.
     func openCommandPalette() {
+        // Ctrl+G again, or the button behind it, puts the palette away.
+        if let activeCommandPalette {
+            activeCommandPalette.close()
+            return
+        }
         guard !currentHeadings.isEmpty else {
             toastOverlay.addToast(Toast.plain("No headings to jump to.".localized))
             return
         }
-        // If a palette is already showing (rapid double-press of
-        // Ctrl+G), drop the old wrapper — its dialog will be closed
-        // by GTK as soon as we present a new one over the top.
-        activeCommandPalette = nil
         let palette = CommandPaletteWindow(
             transientFor: window,
             headings: currentHeadings,

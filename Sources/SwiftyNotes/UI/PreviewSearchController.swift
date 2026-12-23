@@ -55,6 +55,12 @@ final class PreviewSearchController {
         }
     }
 
+    /// The preview shows another note: start over at its first match.
+    func onPreviewOpenedAnotherNote() {
+        guard !lastQuery.isEmpty else { return }
+        applyQuery(lastQuery, options: lastOptions)
+    }
+
     private func wireBarCallbacks() {
         bar.onQueryChanged = { [weak self] query, options in
             self?.applyQuery(query, options: options)

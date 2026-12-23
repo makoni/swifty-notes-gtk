@@ -857,6 +857,7 @@ extension MainWindow {
     func pollForExternalChanges() {
         do {
             let latestSnapshot = try repository.directoryMonitorSnapshot()
+            reportedExternalCheckFailure = false
             guard latestSnapshot != directorySnapshot else {
                 applyDeferredExternalReloadIfPossible()
                 return
@@ -878,6 +879,9 @@ extension MainWindow {
 
             reloadFromDisk(announce: true, forceDiscardingUnsavedChanges: true)
         } catch {
+            // The next poll is a moment away; say it once until one succeeds.
+            guard !reportedExternalCheckFailure else { return }
+            reportedExternalCheckFailure = true
             toastOverlay.showPlainToast("Could not inspect notes directory".localized)
         }
     }

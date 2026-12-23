@@ -99,6 +99,11 @@ final class FindReplaceCoordinator {
         previewSearchController?.onPreviewRerendered()
     }
 
+    /// Like ``onPreviewRerendered()`` when the text is another note's.
+    func onPreviewOpenedAnotherNote() {
+        previewSearchController?.onPreviewOpenedAnotherNote()
+    }
+
     /// Lazily builds the editor search controller on the first
     /// `openFindBar` that lands on the editor pane.
     private func wireEditorFindReplaceBar() {

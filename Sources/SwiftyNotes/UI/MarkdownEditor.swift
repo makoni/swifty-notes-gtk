@@ -12,7 +12,9 @@ struct MarkdownEditor {
     /// `nil` if libspelling-1 reports no spell-check provider on this
     /// system (no Enchant backends, no dictionaries) — the editor still
     /// works, it just won't underline misspellings.
-    private let spellChecking: SpellChecking?
+    let spellChecking: SpellChecking?
+    /// The checker was given a language other than the system's.
+    private var hasChosenLanguage = false
     /// Pointer to the GtkTextTag that libspelling treats as "skip these
     /// ranges". We apply it to fenced code blocks and inline backtick
     /// spans so the spell-checker leaves them alone. `nil` when no
@@ -178,12 +180,16 @@ struct MarkdownEditor {
         fontStyle.setSize(currentFontSize)
         if let spellChecking {
             spellChecking.isEnabled = settings.spellCheckEnabled
-            // Only push an explicit language when the user has chosen
-            // one — libspelling's default keeps the system locale, and
-            // overwriting it with nil drops the dictionary entirely on
-            // some setups.
+            // Only push an explicit language when the user has chosen one,
+            // and never nil: that drops the dictionary entirely on some
+            // setups. The checker keeps what it was given last, so the way
+            // back to the system locale is to name its language.
             if let language = settings.spellCheckLanguage {
                 spellChecking.language = language
+                hasChosenLanguage = true
+            } else if hasChosenLanguage, let language = SpellChecking.systemLanguage {
+                spellChecking.language = language
+                hasChosenLanguage = false
             }
         }
     }

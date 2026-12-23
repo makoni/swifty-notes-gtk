@@ -100,6 +100,15 @@ public final class AppState {
         }
     }
 
+    /// Keeps a branch expanded when it moves. Call it before ``setFolders(_:)``,
+    /// which forgets the paths that are gone.
+    public func moveExpandedFolders(from oldPath: String, to newPath: String) {
+        expandedFolders = Set(expandedFolders.map { entry in
+            if entry == oldPath { return newPath }
+            return entry.hasPrefix("\(oldPath)/") ? newPath + entry.dropFirst(oldPath.count) : entry
+        })
+    }
+
     public func setExpandedFolders(_ folders: Set<String>) {
         expandedFolders = folders
     }

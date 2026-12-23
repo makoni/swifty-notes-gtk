@@ -221,19 +221,9 @@ extension MainWindow {
             // folderPath on disk, and the in-memory copies need to follow.
             let notes = try repository.loadNotes()
             state.setNotes(notes)
-            refreshFolderList()
-            // Expanded set: rewrite any path that started with the old prefix
-            // so users don't have to re-expand the renamed branch.
             let parent = NotesRepository.parentFolderPath(of: folderPath)
-            let newPath = parent.isEmpty ? newName : "\(parent)/\(newName)"
-            let migrated = state.expandedFolders.map { entry -> String in
-                if entry == folderPath { return newPath }
-                if entry.hasPrefix("\(folderPath)/") {
-                    return newPath + entry.dropFirst(folderPath.count)
-                }
-                return entry
-            }
-            state.setExpandedFolders(Set(migrated))
+            state.moveExpandedFolders(from: folderPath, to: parent.isEmpty ? newName : "\(parent)/\(newName)")
+            refreshFolderList()
             refreshSidebar()
             refreshDirectorySnapshot()
             persistWorkspaceState()

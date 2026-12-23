@@ -1,4 +1,5 @@
 import Adwaita
+import CAdwaita
 import Foundation
 
 /// Ctrl+G quick-jump palette. Mirrors the design's `.sn-pal` overlay:
@@ -147,6 +148,11 @@ final class CommandPaletteWindow {
         _ = searchEntry.grabFocus()
     }
 
+    /// Reports through `onClosed` once the dialog is gone.
+    func close() {
+        _ = dialog.close()
+    }
+
     private func wireSignals() {
         // Bridge AdwDialog's intrinsic "I'm closing" signal back up
         // to the owner so it can drop its strong reference to this
@@ -170,6 +176,12 @@ final class CommandPaletteWindow {
         // regardless of which widget currently holds keyboard focus.
         searchEntry.onStopSearch { [weak self] in
             _ = self?.dialog.close()
+        }
+
+        // Ctrl+G likewise: the search field takes it for "next match", so
+        // neither the shortcut below nor the app's own sees it.
+        SignalHelper.connect(searchEntry, signal: .custom("next-match")) { [weak self] in
+            self?.close()
         }
 
         list.onRowActivated { [weak self] row in
@@ -414,8 +426,9 @@ final class CommandPaletteWindow {
         /// exactly what `GtkSearchEntry` does when the user presses Escape with
         /// focus on the entry.  Used by unit tests to verify the Escape close path
         /// without simulating real keyboard events.
-        func debugClose() {
-            _ = dialog.close()
+        /// What `GtkSearchEntry` emits for Ctrl+G.
+        func debugEmitNextMatch() {
+            g_signal_emit_by_name_no_args(UnsafeMutableRawPointer(searchEntry.opaquePointer), "next-match")
         }
 
         func debugEmitStopSearch() {

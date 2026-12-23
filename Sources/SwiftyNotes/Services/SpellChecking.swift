@@ -64,6 +64,11 @@ final class SpellChecking {
         }
     }
 
+    /// The language the provider picks for the system locale.
+    static var systemLanguage: String? {
+        swifty_notes_spelling_get_default_language().map { String(cString: $0) }
+    }
+
     /// One language entry exposed by the system's spell-check provider.
     struct LanguageOption: Hashable {
         /// IETF code such as `en_US`, suitable for `language` setter.

@@ -1436,6 +1436,15 @@ final class MarkdownPreview {
         PreviewMath.restoreAccessibleLabel(of: label)
     }
 
+    /// For a text the reader has not seen: it opens at the top, and a scroll to
+    /// something in the previous one stops.
+    func scrollToTop() {
+        matchScrollGeneration += 1
+        for adjustment in [rootScroll.verticalAdjustment, rootScroll.horizontalAdjustment] {
+            adjustment.value = adjustment.lower
+        }
+    }
+
     // MARK: - Scrolling to a match
 
     /// Scrolls a search match into view, unless it is there already.

@@ -945,7 +945,7 @@ struct MathPreviewWidgetTests {
             onClosed: {},
         )
         palette.present()
-        defer { palette.debugClose() }
+        defer { palette.close() }
         func drawnTeX() -> [String] {
             var found: [String] = []
             var stack: [Widget] = [palette.debugList]

@@ -74,11 +74,19 @@ extension MainWindow {
             // folder.
             attachDragSource(to: row, payload: payload)
 
-            if case let .folder(folder) = item {
-                attachDropTarget(to: row, destinationFolder: folder.path)
+            switch item {
+            case let .folder(folder):
+                attachDropTarget(to: row, destinationFolder: folder.path, expandsOnHover: true)
+            case let .note(noteItem):
+                // Next to a note is in its folder. Without a target of its
+                // own, the row leaves the drop to the list, which takes it
+                // to the root.
+                attachDropTarget(to: row, destinationFolder: noteItem.note.folderPath, expandsOnHover: false)
+            case .trashHeader, .trashedNote:
+                break
             }
         }
-        attachRootDropTarget()
+        attachRootDropTargetIfNeeded()
     }
 
     @discardableResult
@@ -90,11 +98,11 @@ extension MainWindow {
         return source
     }
 
-    private func attachDropTarget(to row: ListBoxRow, destinationFolder: String) {
+    private func attachDropTarget(to row: ListBoxRow, destinationFolder: String, expandsOnHover: Bool) {
         let target = DropTarget.forRowPayload()
         target.preload = true
         target.onEnter(preferredAction: { [weak self] _, _ in
-            self?.scheduleHoverExpand(folder: destinationFolder)
+            if expandsOnHover { self?.scheduleHoverExpand(folder: destinationFolder) }
             return GDK_ACTION_MOVE
         })
         target.onLeave { [weak self] in
@@ -111,11 +119,12 @@ extension MainWindow {
         row.addController(target)
     }
 
-    private func attachRootDropTarget() {
+    private func attachRootDropTargetIfNeeded() {
         // The ListBox widget itself catches drops that miss every row,
-        // routing them to the root ("") folder. We only attach once per
-        // sidebar render; previous controllers are released along with
-        // the rebuilt rows.
+        // routing them to the root ("") folder. It outlives its rows, so one
+        // target serves every render.
+        guard !hasRootDropTarget else { return }
+        hasRootDropTarget = true
         let target = DropTarget.forRowPayload()
         target.preload = true
         target.onDrop { [weak self] text in
@@ -155,25 +164,16 @@ extension MainWindow {
         }
     }
 
-    private func moveDraggedFolder(sourcePath: String, into newParent: String) {
+    func moveDraggedFolder(sourcePath: String, into newParent: String) {
         guard savePendingEdits() else { return }
         do {
             try repository.moveFolder(at: sourcePath, to: newParent)
             let notes = try repository.loadNotes()
             state.setNotes(notes)
-            refreshFolderList()
-
-            // Rewrite expanded entries that pointed inside the moved branch.
             let lastComponent = (sourcePath as NSString).lastPathComponent
             let newPath = newParent.isEmpty ? lastComponent : "\(newParent)/\(lastComponent)"
-            let migrated = state.expandedFolders.map { entry -> String in
-                if entry == sourcePath { return newPath }
-                if entry.hasPrefix("\(sourcePath)/") {
-                    return newPath + entry.dropFirst(sourcePath.count)
-                }
-                return entry
-            }
-            state.setExpandedFolders(Set(migrated))
+            state.moveExpandedFolders(from: sourcePath, to: newPath)
+            refreshFolderList()
             if !newParent.isEmpty {
                 state.setFolderExpanded(newParent, expanded: true)
             }

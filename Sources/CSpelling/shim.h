@@ -83,6 +83,14 @@ swifty_notes_spelling_set_language(gpointer adapter, const char *language) {
         (SpellingTextBufferAdapter *)adapter, language);
 }
 
+// The language a new checker starts with: the one of the system locale.
+static inline const char *
+swifty_notes_spelling_get_default_language(void) {
+    SpellingChecker *checker = spelling_checker_get_default();
+    SpellingProvider *provider = checker != NULL ? spelling_checker_get_provider(checker) : NULL;
+    return provider != NULL ? spelling_provider_get_default_code(provider) : NULL;
+}
+
 // Forces a full rescan of the buffer. Without this, replacing the
 // buffer's text wholesale (which is what happens when the user
 // switches notes) keeps stale misspelling tags around and new content

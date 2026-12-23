@@ -186,6 +186,8 @@ final class ExternalDocumentWindow {
     private var deferredExternalSnapshot: ExternalDocumentFileSnapshot?
     private var externalChangeMonitorID: SourceID?
     private var externalReloadDeferred = false
+    /// The last look at the file failed, and the user knows.
+    private var reportedExternalCheckFailure = false
     private var activeFileDialog: FileDialog?
     private lazy var previewRefreshScheduler = PreviewRefreshScheduler(
         render: { [weak self] blocks, baseDirectory in
@@ -282,6 +284,9 @@ final class ExternalDocumentWindow {
         buildUI()
         applyRuntimeSettings(appSettings, shouldRefreshPreview: false)
         preview.attach(to: window)
+        preview.taskCheckboxToggleHandler = { [weak self] taskIndex in
+            self?.handleTaskCheckboxToggle(at: taskIndex)
+        }
         configureActionsAndMenu()
         wireSignals()
         loadDocument(loadedDocument)
@@ -1019,6 +1024,12 @@ private extension ExternalDocumentWindow {
         autosave.cancel()
     }
 
+    /// A click on a task-list checkbox in the preview. It is an edit like any
+    /// other: the change handler refreshes the preview and saves.
+    func handleTaskCheckboxToggle(at taskIndex: Int) {
+        editor.replaceTextUndoably(TaskListToggle.toggle(in: editor.buffer.text, atTaskIndex: taskIndex))
+    }
+
     func saveCurrentDocument(announceSuccess: Bool) {
         _ = saveDocument(
             to: fileURL,
@@ -1170,6 +1181,7 @@ private extension ExternalDocumentWindow {
     func pollForExternalChanges() {
         do {
             let latestSnapshot = try ExternalMarkdownDocumentStore.snapshot(of: fileURL)
+            reportedExternalCheckFailure = false
             guard latestSnapshot != fileSnapshot else {
                 applyDeferredExternalReloadIfPossible()
                 return
@@ -1191,6 +1203,9 @@ private extension ExternalDocumentWindow {
 
             reloadFromDisk(announce: true, forceDiscardingUnsavedChanges: true)
         } catch {
+            // The next poll is a moment away; say it once until one succeeds.
+            guard !reportedExternalCheckFailure else { return }
+            reportedExternalCheckFailure = true
             toastOverlay.showPlainToast("Could not inspect markdown file".localized)
         }
     }

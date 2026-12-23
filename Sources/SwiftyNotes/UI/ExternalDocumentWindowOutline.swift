@@ -27,14 +27,15 @@ extension ExternalDocumentWindow {
     }
 
     func openCommandPalette() {
+        // Ctrl+G again, or the button behind it, puts the palette away.
+        if let activeCommandPalette {
+            activeCommandPalette.close()
+            return
+        }
         guard !currentHeadings.isEmpty else {
             toastOverlay.addToast(Toast.plain("No headings to jump to.".localized))
             return
         }
-        // Rapid double Ctrl+G: drop the old wrapper — GTK closes its
-        // dialog as soon as the new one presents (same pattern as
-        // MainWindow).
-        activeCommandPalette = nil
         let palette = CommandPaletteWindow(
             transientFor: window,
             headings: currentHeadings,

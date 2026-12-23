@@ -142,6 +142,7 @@ extension MainWindow {
         previewedTrashedNoteID = note.id
         suppressEditorChange = true
         editor.setText(note.content, startingHistory: true)
+        previewOpensAnotherNote = true
         editorNoteID = nil
         suppressEditorChange = false
         editor.view.editable = false
@@ -468,6 +469,7 @@ extension MainWindow {
         guard let selected = state.selectedNote else {
             suppressEditorChange = true
             editor.setText("", startingHistory: true)
+            previewOpensAnotherNote = true
             editorNoteID = nil
             suppressEditorChange = false
             schedulePreviewRefresh(blocks: [], baseDirectory: repository.notesDirectoryURL)
@@ -479,6 +481,7 @@ extension MainWindow {
 
         suppressEditorChange = true
         editor.setText(selected.content, startingHistory: editorNoteID != selected.id)
+        if editorNoteID != selected.id { previewOpensAnotherNote = true }
         editorNoteID = selected.id
         suppressEditorChange = false
         refreshPreview()
