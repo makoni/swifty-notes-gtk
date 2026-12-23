@@ -36,14 +36,16 @@ final class PreviewSearchController {
     /// active-match scrolling could land on a stale block index).
     func onPreviewRerendered() {
         guard !lastQuery.isEmpty else { return }
+        let previousIndex = activeIndex
         recomputeMatches()
-        // After a re-render the cached active index is no longer
-        // meaningful — the block ordering may have shifted. Reset
-        // and step forward so the user lands on something sensible.
-        activeIndex = nil
         if !matches.isEmpty {
-            step(forward: true)
+            // An edit keeps the reader where they are: stepping to the first
+            // match would scroll the preview away on every keystroke.
+            activeIndex = min(previousIndex ?? 0, matches.count - 1)
+            updateBarCount()
+            preview.applySearchHighlights(matches: matches, activeIndex: activeIndex)
         } else {
+            activeIndex = nil
             updateBarCount()
             // The previous query's highlights are gone (the render
             // wiped them) — keep state consistent so the next
@@ -112,52 +114,12 @@ final class PreviewSearchController {
             newIndex = forward ? 0 : matches.count - 1
         }
         activeIndex = newIndex
-        scrollToMatch(matches[newIndex])
+        preview.scrollToMatch(matches[newIndex])
         updateBarCount()
         // Each step refreshes the overlay so the new active-match
         // styling (saturated orange + bold) follows the cursor
         // across labels and code blocks.
         preview.applySearchHighlights(matches: matches, activeIndex: activeIndex)
-    }
-
-    /// Bring the matched block into the preview's visible band by
-    /// translating its blockIndex through the preview's
-    /// `blockToRowIndex` mapping to the rendered widget's row, then
-    /// mutating the scroll's vadjustment.
-    private func scrollToMatch(_ match: PreviewMatch) {
-        guard let rowIndex = preview.blockToRowIndex[match.blockIndex] else { return }
-        let children = preview.container.children()
-        guard children.indices.contains(rowIndex) else { return }
-        let widget = children[rowIndex]
-        let allocation = widget.allocation
-        // Pre-first-layout the allocation is zeroed; bail rather
-        // than scrolling to (0, 0) — the next step call after GTK
-        // has laid the rows out will succeed.
-        guard allocation.height > 0 else { return }
-        let rowTop = Double(allocation.y)
-        let rowBottom = rowTop + Double(allocation.height)
-        let adjustment = preview.rootScroll.verticalAdjustment
-        let viewTop = adjustment.value
-        let viewBottom = viewTop + adjustment.pageSize
-        let target: Double?
-        if rowTop < viewTop {
-            target = rowTop
-        } else if rowBottom > viewBottom {
-            target = rowBottom - adjustment.pageSize
-        } else {
-            // Already in view — no scroll needed.
-            target = nil
-        }
-        if let target {
-            // Smooth-scroll matches the outline's jump animation
-            // (#26 phase 7 polish) so stepping through preview
-            // matches feels consistent with the rest of the app.
-            OutlineNavigation.smoothScroll(
-                adjustment,
-                to: target,
-                widget: preview.rootScroll,
-            )
-        }
     }
 
     private func updateBarCount() {

@@ -34,6 +34,12 @@ public struct PreviewMatch: Sendable, Equatable {
         self.range = range
         self.blockText = blockText
     }
+
+    /// ``range`` as Character offsets into ``blockText``.
+    var characterRange: Range<Int> {
+        let start = blockText.distance(from: blockText.startIndex, to: range.lowerBound)
+        return start ..< start + blockText.distance(from: range.lowerBound, to: range.upperBound)
+    }
 }
 
 /// Pure-logic search over an array of rendered blocks. No GTK
@@ -201,15 +207,23 @@ public enum MarkdownSearchEngine {
     }
 
     private static func compile(query: String, options: SearchOptions) -> NSRegularExpression? {
-        var pattern = options.regex ? query : NSRegularExpression.escapedPattern(for: query)
-        if options.wholeWord {
-            pattern = "\\b\(pattern)\\b"
-        }
         var regexOptions: NSRegularExpression.Options = []
+        var pattern = query
+        if options.regex {
+            // `^` and `$` stand for the ends of every line, as in other editors.
+            regexOptions.insert(.anchorsMatchLines)
+        } else {
+            pattern = NSRegularExpression.escapedPattern(for: query)
+        }
         if !options.caseSensitive {
             regexOptions.insert(.caseInsensitive)
         }
-        return try? NSRegularExpression(pattern: pattern, options: regexOptions)
+        // Compiled as typed first: the group below would pair up a stray
+        // parenthesis such as the ones in `a)(b`.
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: regexOptions) else { return nil }
+        guard options.wholeWord else { return regex }
+        // The group keeps both boundaries on every side of a `cat|dog`.
+        return try? NSRegularExpression(pattern: "\\b(?:\(pattern))\\b", options: regexOptions)
     }
 
     private static func collectMatches(

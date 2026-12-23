@@ -402,6 +402,10 @@ final class MarkdownPreview {
     private var virtualizedSelection: NoSelection?
     private var virtualizedFactory: SignalListItemFactory?
     private var virtualizedListView: ListView?
+    /// The list items that have a row widget now, for finding a row's widget.
+    private var boundListItems: [OpaquePointer: ListItem] = [:]
+    /// Grows with every scroll to a match, and stops the one before it.
+    private var matchScrollGeneration = 0
     private var customTextLabel: Label?
     var debugForceVirtualizedRows = false
     var debugForceCustomTextLayout = false
@@ -1302,46 +1306,46 @@ final class MarkdownPreview {
 
     /// Translate a match into the Label and `Character` range that should
     /// carry its highlight, or `nil` if the match has no single-Label
-    /// surface (code blocks, unmapped blocks) or can't be placed (a table
-    /// cell with no rendered field, or a match straddling a cell
-    /// boundary). Offsets are computed as `Character` distances over
-    /// `match.blockText` — never reused as `String.Index` against the
-    /// label's text, which is a different string.
+    /// surface (code blocks, unmapped blocks) or can't be placed (see
+    /// ``labelRange(for:)``).
     private func resolveLabelHit(
         for match: PreviewMatch,
         isActive: Bool,
     ) -> (labelPointer: OpaquePointer, hit: ResolvedLabelHit)? {
-        let blockText = match.blockText
-        let matchStart = blockText.distance(from: blockText.startIndex, to: match.range.lowerBound)
-        let matchEnd = blockText.distance(from: blockText.startIndex, to: match.range.upperBound)
+        guard let labelPointer = blockTextSpans[match.blockIndex]?.labelPointer
+            ?? tableHighlightSpans[match.blockIndex]?.labelPointer,
+            let range = labelRange(for: match)
+        else { return nil }
+        return (labelPointer, ResolvedLabelHit(
+            charStart: range.lowerBound,
+            charEnd: range.upperBound,
+            isActive: isActive,
+        ))
+    }
 
-        if let span = blockTextSpans[match.blockIndex], let labelPointer = span.labelPointer {
-            return (labelPointer, ResolvedLabelHit(
-                charStart: span.plainTextOffset + matchStart,
-                charEnd: span.plainTextOffset + matchEnd,
-                isActive: isActive,
-            ))
+    /// A match's `Character` range in the text of the Label its row renders
+    /// to, or `nil` for a row that is not a single Label and for a table match
+    /// outside the rendered cells. Offsets are computed as `Character`
+    /// distances over `match.blockText` — never reused as `String.Index`
+    /// against the label's text, which is a different string.
+    private func labelRange(for match: PreviewMatch) -> Range<Int>? {
+        let local = match.characterRange
+        if let span = blockTextSpans[match.blockIndex] {
+            return span.plainTextOffset + local.lowerBound ..< span.plainTextOffset + local.upperBound
         }
-
-        if let table = tableHighlightSpans[match.blockIndex], let labelPointer = table.labelPointer {
-            // The match must lie entirely within one cell that has a
-            // rendered field. A cross-cell match (only reachable via a
-            // regex / newline query, since cells are "\n"-joined) or a
-            // match in an over-long row's extra cell has nowhere valid to
-            // paint, so it's skipped — the step navigation still scrolls.
-            for cell in table.cells {
-                guard let labelOffset = cell.labelOffset else { continue }
-                let cellEnd = cell.searchableOffset + cell.length
-                guard matchStart >= cell.searchableOffset, matchEnd <= cellEnd else { continue }
-                let localOffset = matchStart - cell.searchableOffset
-                return (labelPointer, ResolvedLabelHit(
-                    charStart: labelOffset + localOffset,
-                    charEnd: labelOffset + localOffset + (matchEnd - matchStart),
-                    isActive: isActive,
-                ))
-            }
+        // The match must lie entirely within one cell that has a rendered
+        // field. A cross-cell match (only reachable via a regex / newline
+        // query, since cells are "\n"-joined) or a match in an over-long row's
+        // extra cell has nowhere valid to paint, so it's skipped — the step
+        // navigation still scrolls to the table.
+        for cell in tableHighlightSpans[match.blockIndex]?.cells ?? [] {
+            guard let labelOffset = cell.labelOffset,
+                  local.lowerBound >= cell.searchableOffset,
+                  local.upperBound <= cell.searchableOffset + cell.length
+            else { continue }
+            let shift = labelOffset - cell.searchableOffset
+            return local.lowerBound + shift ..< local.upperBound + shift
         }
-
         return nil
     }
 
@@ -1432,6 +1436,236 @@ final class MarkdownPreview {
         PreviewMath.restoreAccessibleLabel(of: label)
     }
 
+    // MARK: - Scrolling to a match
+
+    /// Scrolls a search match into view, unless it is there already.
+    func scrollToMatch(_ match: PreviewMatch) {
+        matchScrollGeneration += 1
+        guard let rowIndex = blockToRowIndex[match.blockIndex] else { return }
+        if renderMode != .virtualized, let band = verticalBand(of: match, inRow: rowIndex) {
+            // Smooth-scroll matches the outline's jump animation (#26 phase 7
+            // polish) so stepping through preview matches feels consistent
+            // with the rest of the app.
+            if let target = scrollTarget(revealing: band) {
+                OutlineNavigation.smoothScroll(rootScroll.verticalAdjustment, to: target, widget: rootScroll)
+            }
+            return
+        }
+        // The rows are not laid out yet, or a long note only has widgets for
+        // the rows around the visible ones, and guesses the height of the
+        // others. Come closer on every frame until the match stays in view.
+        if renderMode == .virtualized, verticalBand(of: match, inRow: rowIndex) == nil {
+            virtualizedListView?.scrollTo(rowIndex)
+        }
+        let generation = matchScrollGeneration
+        var framesLeft = 30
+        var framesInView = 0
+        rootScroll.addTickCallback { [weak self] in
+            guard let self, generation == matchScrollGeneration, framesLeft > 0 else { return false }
+            framesLeft -= 1
+            guard let band = verticalBand(of: match, inRow: rowIndex) else { return true }
+            guard let target = scrollTarget(revealing: band) else {
+                framesInView += 1
+                return framesInView < 3
+            }
+            framesInView = 0
+            rootScroll.verticalAdjustment.value = target
+            return true
+        }
+    }
+
+    /// Where to scroll to see `band`, or `nil` if it is in view.
+    private func scrollTarget(revealing band: ClosedRange<Double>) -> Double? {
+        let adjustment = rootScroll.verticalAdjustment
+        let margin = OutlineNavigation.scrollMarginTopPx
+        let target: Double
+        if band.lowerBound < adjustment.value {
+            target = band.lowerBound - margin
+        } else if band.upperBound > adjustment.value + adjustment.pageSize {
+            // The top wins if the band is taller than the view.
+            target = min(band.upperBound + margin - adjustment.pageSize, band.lowerBound - margin)
+        } else {
+            return nil
+        }
+        let clamped = max(adjustment.lower, min(target, adjustment.upper - adjustment.pageSize))
+        return abs(clamped - adjustment.value) > 0.5 ? clamped : nil
+    }
+
+    /// The top and bottom of a match, in the coordinates of the scroll
+    /// position. A match that cannot be placed inside its row stands for the
+    /// whole row; `nil` means that the row is not laid out.
+    private func verticalBand(of match: PreviewMatch, inRow rowIndex: Int) -> ClosedRange<Double>? {
+        guard renderedRows.indices.contains(rowIndex) else { return nil }
+        let content: Widget
+        let rowWidget: Widget
+        let contentTop: Double
+        switch renderMode {
+        case .stacked:
+            let children = container.children()
+            guard children.indices.contains(rowIndex) else { return nil }
+            (content, rowWidget, contentTop) = (container, children[rowIndex], Double(container.marginTop))
+        case .customText:
+            guard let label = customTextLabel, label.height > 0 else { return nil }
+            guard let offset = customTextOffset(ofBlock: match.blockIndex) else { return nil }
+            let local = match.characterRange
+            return Self.verticalBand(
+                of: offset + local.lowerBound ..< offset + local.upperBound,
+                in: label,
+                relativeTo: container,
+            )?.shifted(by: Double(container.marginTop))
+        case .virtualized:
+            guard let listView = virtualizedListView,
+                  let wrapper = boundListItems.values.first(where: { $0.position == rowIndex })?.child,
+                  let widget = wrapper.firstChild
+            else { return nil }
+            (content, rowWidget, contentTop) = (listView, widget, rootScroll.verticalAdjustment.value)
+        }
+        guard rowWidget.height > 0 else { return nil }
+        let band = verticalBand(of: match, inRow: rowIndex, widget: rowWidget, relativeTo: content)
+            ?? Self.verticalBand(of: rowWidget, relativeTo: content)
+        return band?.shifted(by: contentTop)
+    }
+
+    private func verticalBand(
+        of match: PreviewMatch,
+        inRow rowIndex: Int,
+        widget: Widget,
+        relativeTo content: Widget,
+    ) -> ClosedRange<Double>? {
+        let row = renderedRows[rowIndex]
+        switch row {
+        case .codeBlock:
+            guard let view = Self.firstDescendant(SourceView.self, in: widget) else { return nil }
+            let textView = UnsafeMutablePointer<GtkTextView>(view.opaquePointer)
+            var iter = GtkTextIter()
+            gtk_text_buffer_get_iter_at_offset(
+                gtk_text_view_get_buffer(textView),
+                &iter,
+                gint(match.blockText.textBufferOffset(of: match.range.lowerBound)),
+            )
+            var rect = GdkRectangle()
+            gtk_text_view_get_iter_location(textView, &iter, &rect)
+            var y: gint = 0
+            gtk_text_view_buffer_to_window_coords(textView, GTK_TEXT_WINDOW_WIDGET, rect.x, rect.y, nil, &y)
+            return Self.verticalBand(from: Double(y), height: Double(rect.height), in: view, relativeTo: content)
+        case let .list(items) where items.contains { $0.taskIndex != nil }:
+            // A marker label and a text label for each item, in order.
+            let itemIndex = match.blockIndex - (blockToRowIndex.filter { $0.value == rowIndex }.keys.min() ?? 0)
+            let labels = Self.labels(in: widget)
+            guard labels.indices.contains(itemIndex * 2 + 1) else { return nil }
+            return Self.verticalBand(of: match.characterRange, in: labels[itemIndex * 2 + 1], relativeTo: content)
+        case .table:
+            guard let pointer = Self.locateTableLabelPointer(in: widget), let range = labelRange(for: match) else { return nil }
+            return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointer)), relativeTo: content)
+        default:
+            guard let pointer = Self.locateTargetLabelPointer(in: widget, for: row),
+                  let range = labelRange(for: match)
+            else { return nil }
+            return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointer)), relativeTo: content)
+        }
+    }
+
+    /// The lines of `label` that the `Character` range covers. The range
+    /// counts formulas as their source, like the search does.
+    private static func verticalBand(of range: Range<Int>, in label: Label, relativeTo content: Widget) -> ClosedRange<Double>? {
+        let text = label.text
+        let start = PreviewMath.labelOffset(forPlainOffset: range.lowerBound, in: label.opaquePointer, isRangeEnd: false)
+        let end = PreviewMath.labelOffset(forPlainOffset: range.upperBound, in: label.opaquePointer, isRangeEnd: true)
+        guard let layout = gtk_label_get_layout(label.opaquePointer),
+              let from = text.index(text.startIndex, offsetBy: start, limitedBy: text.endIndex),
+              let to = text.index(text.startIndex, offsetBy: max(start, end - 1), limitedBy: text.endIndex)
+        else { return nil }
+        var first = PangoRectangle()
+        var last = PangoRectangle()
+        pango_layout_index_to_pos(layout, Int32(text.utf8.distance(from: text.startIndex, to: from)), &first)
+        pango_layout_index_to_pos(layout, Int32(text.utf8.distance(from: text.startIndex, to: to)), &last)
+        var layoutTop: gint = 0
+        gtk_label_get_layout_offsets(label.opaquePointer, nil, &layoutTop)
+        let scale = Double(PANGO_SCALE)
+        let top = Double(first.y) / scale
+        let bottom = Double(last.y + last.height) / scale
+        return verticalBand(from: Double(layoutTop) + top, height: max(0, bottom - top), in: label, relativeTo: content)
+    }
+
+    private static func verticalBand(of widget: Widget, relativeTo content: Widget) -> ClosedRange<Double>? {
+        verticalBand(from: 0, height: Double(widget.height), in: widget, relativeTo: content)
+    }
+
+    private static func verticalBand(
+        from top: Double,
+        height: Double,
+        in widget: Widget,
+        relativeTo content: Widget,
+    ) -> ClosedRange<Double>? {
+        var point = graphene_point_t(x: 0, y: Float(top))
+        var translated = graphene_point_t()
+        guard gtk_widget_compute_point(widget.widgetPointer, content.widgetPointer, &point, &translated) != 0 else { return nil }
+        return Double(translated.y) ... Double(translated.y) + height
+    }
+
+    /// Where the text of a block starts in the one label of a custom text
+    /// document, counted in Characters. Mirrors ``customTextMarkup(for:)``.
+    private func customTextOffset(ofBlock target: Int) -> Int? {
+        var offset = 0
+        var block = 0
+        /// Whether the block that starts here, after `prefix`, is the target.
+        func advance(prefix: Int = 0, text: RenderedText) -> Bool {
+            offset += prefix
+            if block == target { return true }
+            offset += text.plainText.count
+            block += 1
+            return false
+        }
+        for row in renderedRows {
+            switch row {
+            case let .heading(_, text):
+                if advance(text: text) { return offset }
+            case let .paragraphRun(texts):
+                for (index, text) in texts.enumerated() where advance(prefix: index > 0 ? 2 : 0, text: text) {
+                    return offset
+                }
+            case let .richTextRun(segments):
+                for (index, segment) in segments.enumerated() {
+                    switch segment {
+                    case let .heading(_, text), let .paragraph(text):
+                        if advance(prefix: index > 0 ? 2 : 0, text: text) { return offset }
+                    }
+                }
+            case let .blockquoteRun(texts):
+                // "│ " before each quote.
+                for (index, text) in texts.enumerated() where advance(prefix: index > 0 ? 4 : 2, text: text) {
+                    return offset
+                }
+            case let .list(items):
+                for (index, item) in items.enumerated() {
+                    let separator = index == 0 ? 0 : item.loose ? 2 : 1
+                    let marker = item.depth * 2 + displayMarker(for: item.marker, depth: item.depth).count + 1
+                    if advance(prefix: separator + marker, text: item.text) { return offset }
+                }
+            case .thematicBreak:
+                offset += Self.customTextRule.count
+                block += 1
+            case .codeBlock, .table, .image, .imageGroup, .math:
+                block += 1
+            }
+            offset += 2
+        }
+        return nil
+    }
+
+    private static func firstDescendant<W: Widget>(_ type: W.Type, in widget: Widget) -> W? {
+        if let found = widget.tryCast(type) { return found }
+        for child in widget.children() {
+            if let found = firstDescendant(type, in: child) { return found }
+        }
+        return nil
+    }
+
+    private static func labels(in widget: Widget) -> [Label] {
+        if let label = widget.tryCast(Label.self) { return [label] }
+        return widget.children().flatMap(labels(in:))
+    }
+
     private func forgetHighlightedLabels(under widget: Widget) {
         if let label = widget.tryCast(Label.self) {
             highlightedLabelPointers.remove(label.opaquePointer)
@@ -1482,6 +1716,7 @@ final class MarkdownPreview {
                 isLast: position == virtualizedRows.count - 1,
             )
             listItem.child = widget
+            boundListItems[listItem.opaquePointer] = listItem
             // Every bind builds a fresh widget; formulas come from the cache,
             // and the binds of one frame share one parse budget.
             MathRenderer.withParseBudget(max(.zero, bindParseDeadline() - .now)) {
@@ -1492,7 +1727,8 @@ final class MarkdownPreview {
                 scheduleMathFontRefresh()
             }
         }
-        factory.onUnbind { listItem in
+        factory.onUnbind { [weak self] listItem in
+            self?.boundListItems[listItem.opaquePointer] = nil
             // Unbound for good — its row left the model — so a focused
             // row must not stay the window's focus (see releaseWindowFocus).
             listItem.child?.releaseWindowFocus()
@@ -1616,16 +1852,16 @@ final class MarkdownPreview {
             guard updateWidgetInPlace(widget, from: oldRows[offset], to: newRows[offset]) else {
                 return false
             }
+            // The label keeps the highlights of its old text. The matches can
+            // look the same after an edit, as they count from their own block,
+            // so the next apply must not take them for painted.
+            lastAppliedMatches = []
+            lastAppliedActiveIndex = nil
+            lastAppliedNonEmpty = false
             // The new markup may carry formulas (or drop them); the old
             // shapes point at stale offsets either way.
             if !newRows[offset].mathSpans.isEmpty || !oldRows[offset].mathSpans.isEmpty {
                 installMath(in: widget, spans: newRows[offset].mathSpans)
-                // That replaced the labels' attributes, search highlights
-                // included: the next apply paints them again even if the
-                // matches look the same.
-                lastAppliedMatches = []
-                lastAppliedActiveIndex = nil
-                lastAppliedNonEmpty = false
                 // A heading whose level changed gets its new font only on
                 // GTK's next style pass; check the formula sizes then.
                 scheduleMathFontRefresh()
@@ -1838,6 +2074,8 @@ final class MarkdownPreview {
         virtualizedSelection = nil
         virtualizedStore = nil
         virtualizedListView = nil
+        boundListItems.removeAll()
+        matchScrollGeneration += 1
         customTextLabel = nil
         // NOTE: blockTextSpans + codeBlockBuffers are NOT reset
         // here — `makeRows` runs before `clear()` in `render()`
@@ -2151,6 +2389,8 @@ final class MarkdownPreview {
         return true
     }
 
+    private static let customTextRule = "────────────────"
+
     private func customTextMarkup(for rows: [PreviewRow]) -> String {
         rows.enumerated().map { index, row in
             customTextMarkup(for: row, isLast: index == rows.count - 1)
@@ -2182,7 +2422,7 @@ final class MarkdownPreview {
         case let .list(items):
             return customTextMarkup(forListItems: items) + separator
         case .thematicBreak:
-            return "<span alpha=\"45%\">────────────────</span>\(separator)"
+            return "<span alpha=\"45%\">\(Self.customTextRule)</span>\(separator)"
         case .codeBlock, .table, .image, .imageGroup, .math:
             return separator
         }
@@ -3115,5 +3355,11 @@ final class MarkdownPreview {
             }
         }
         return nil
+    }
+}
+
+private extension ClosedRange<Double> {
+    func shifted(by offset: Double) -> Self {
+        lowerBound + offset ... upperBound + offset
     }
 }

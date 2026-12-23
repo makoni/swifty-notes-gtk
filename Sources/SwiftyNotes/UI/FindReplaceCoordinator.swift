@@ -184,13 +184,18 @@ final class FindReplaceCoordinator {
     }
 
     /// Editor-pane pre-fill: selection > remembered query > leave the
-    /// field alone. Selection wins per GNOME Text Editor's behaviour.
+    /// field alone. Selection wins per GNOME Text Editor's behaviour, unless
+    /// it is a match of the last query: finding one selects it, and its
+    /// text must not replace the pattern that found it.
     private func prefillBarFromSelection(target bar: FindReplaceBar) {
         let selection = editor.buffer.selectedRange
+        let text = editor.buffer.text
         if !selection.isEmpty,
-           let selected = Self.substring(of: editor.buffer.text, scalarOffsets: selection),
+           let selected = Self.substring(of: text, scalarOffsets: selection),
            !selected.contains(where: \.isLineBreak) {
-            bar.query = selected
+            let query = bar.query.isEmpty ? lastFindQuery : bar.query
+            let matches = MarkdownSearchEngine.editorMatches(in: text, query: query, options: bar.options)
+            bar.query = matches.contains { $0.range == selection } ? query : selected
             return
         }
         prefillBarFromLastQuery(target: bar)

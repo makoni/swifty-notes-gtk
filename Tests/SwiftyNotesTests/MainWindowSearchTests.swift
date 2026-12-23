@@ -106,6 +106,25 @@ struct MainWindowSearchTests {
         #expect(window.findReplaceBar.query == "quick")
     }
 
+    @Test("Ctrl+H keeps the pattern whose match is selected (#111)", arguments: [true, false]) @MainActor
+    func replaceKeepsTheRegexQuery(closesTheBarFirst: Bool) throws {
+        let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.search.keeppattern\(closesTheBarFirst)")
+        window.debugLoadInitialNotes()
+        window.debugSetEditorText("name: value\nother: thing")
+        window.openFindBar(mode: .find)
+        window.findReplaceBar.options = SearchOptions(regex: true)
+        window.findReplaceBar.debugTypeQuery("(\\w+):")
+        #expect(!window.editor.buffer.selectedRange.isEmpty)
+        if closesTheBarFirst { window.findReplaceBar.setVisible(false) }
+        window.openFindBar(mode: .replace)
+        #expect(window.findReplaceBar.query == "(\\w+):")
+
+        // A selection of the user's own still becomes the query.
+        window.editor.buffer.select(range: 6 ..< 11)
+        window.openFindBar(mode: .replace)
+        #expect(window.findReplaceBar.query == "value")
+    }
+
     @Test("lastFocusedPane controls which bar Ctrl+F opens in split mode") @MainActor
     func lastFocusedPaneControlsWhichBarCtrlFOpensInSplitMode() throws {
         let window = try Self.makeWindow(appID: "me.spaceinbox.swiftynotes.tests.search.focuspane")
