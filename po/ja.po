@@ -1323,6 +1323,27 @@ msgstr "長いノートを行き来するためのドキュメントアウトラ
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "書式ツールバーとドキュメントアウトラインのパネルを備えたエディター全体。"
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "このアップデートでは、プレビューの表示内容と検索の移動先を修正しました。"
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "プレビューは、リスト、コードブロック、数式、画像をノートに書かれたとおりに表示します。"
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "プレビュー内の検索は、長いノートでも一致した箇所そのものへ移動し、検索バーは狭いペインにも収まります。"
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "正規表現の検索で、単語単位の一致、行頭、行末が正しく機能します。"
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "別のノートの上にドロップしたノートはそのノートのフォルダーに入り、フォルダーは名前の変更や移動をしても開いたままです。"
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "独立したウィンドウで開いたファイルでも、タスクのチェックボックスが機能します。"
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "別のノートは先頭から開き、リモート画像はサーバーエラーの後に再び読み込まれます。"
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "このアップデートはノートを保護し、多くの不具合を修正します。"
 

@@ -1323,6 +1323,27 @@ msgstr "带文档大纲的原生 Markdown 预览，便于浏览长笔记。"
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "带格式工具栏和文档大纲面板的完整编辑器。"
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "本次更新修复了预览显示的内容和搜索跳转的位置。"
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "预览会按照笔记中的写法显示列表、代码块、公式和图片。"
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "在预览中查找会跳转到匹配项本身，长笔记中也是如此，查找栏也能放进较窄的窗格。"
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "在正则表达式搜索中，全字匹配、行首和行尾均能正常工作。"
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "将笔记拖放到另一条笔记上会移入那条笔记所在的文件夹，重命名或移动文件夹时，文件夹保持展开。"
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "在独立窗口中打开的文件里，任务复选框可以使用。"
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "打开另一条笔记时从顶部开始显示，服务器出错后会重新加载远程图片。"
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "此更新保护您的笔记，并修复了许多错误。"
 

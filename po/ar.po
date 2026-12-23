@@ -1378,6 +1378,27 @@ msgstr "معاينة ماركداون أصيلة مع مخطط المستند ل
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "محرر كامل مع شريط التنسيق ولوحة مخطط المستند."
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "يصلح هذا التحديث ما تعرضه المعاينة والموضع الذي ينقلك إليه البحث."
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "تعرض المعاينة القوائم وكتل التعليمات البرمجية والصيغ والصور كما هي مكتوبة في الملاحظة."
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "ينتقل البحث في المعاينة إلى موضع التطابق نفسه، حتى في الملاحظات الطويلة، ويتسع شريط البحث في الأجزاء الضيقة."
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "تعمل مطابقة الكلمة كاملة وبداية السطر ونهايته على نحو صحيح في البحث بالتعبيرات النمطية."
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "تنتقل الملاحظة المُسقطة على ملاحظة أخرى إلى مجلد تلك الملاحظة، وتبقى المجلدات مفتوحة عند إعادة تسميتها أو نقلها."
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "تعمل مربعات اختيار المهام في الملفات المفتوحة في نافذتها الخاصة."
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "تُفتح الملاحظة الأخرى من أعلاها، وتُحمَّل الصور البعيدة من جديد بعد خطأ في الخادم."
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "يحمي هذا التحديث ملاحظاتك ويصلح أخطاءً كثيرة."
 

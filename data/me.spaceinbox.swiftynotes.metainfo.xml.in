@@ -71,6 +71,19 @@
   <releases>
     <release version="@VERSION@" date="@DATE@">
       <description>
+        <p>This update fixes what the preview shows and where search takes you.</p>
+        <ul>
+          <li>The preview shows lists, code blocks, formulas and pictures the way they are written in the note.</li>
+          <li>Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes.</li>
+          <li>Whole word, line start and line end work properly in regular expression searches.</li>
+          <li>A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them.</li>
+          <li>Task checkboxes work in files opened in their own window.</li>
+          <li>Another note opens at its top, and remote pictures load again after a server error.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="1.6.3" date="2026-12-22">
+      <description>
         <p>This update protects your notes and fixes many bugs.</p>
         <ul>
           <li>Text typed just before switching notes, closing the window or quitting is saved. If saving fails, the window stays open and says so.</li>

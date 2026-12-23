@@ -1347,6 +1347,27 @@ msgstr "Нативный предпросмотр Markdown со структур
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Полноценный редактор с панелью форматирования и панелью структуры документа."
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "Это обновление исправляет то, что показывает предпросмотр и куда приводит поиск."
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "Предпросмотр показывает списки, блоки кода, формулы и изображения так, как они записаны в заметке."
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "Поиск в предпросмотре переходит к самому совпадению, в том числе в длинных заметках, а панель поиска помещается в узкую область."
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "Слово целиком, начало и конец строки правильно работают в поиске с регулярными выражениями."
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "Заметка, брошенная на другую, попадает в папку этой заметки, а папки остаются раскрытыми при переименовании и перемещении."
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "Флажки задач работают в файлах, открытых в отдельном окне."
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "Другая заметка открывается с начала, а изображения из сети загружаются снова после ошибки сервера."
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "Это обновление защищает ваши заметки и исправляет множество ошибок."
 

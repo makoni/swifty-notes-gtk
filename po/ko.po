@@ -1323,6 +1323,27 @@ msgstr "긴 노트를 오갈 수 있는 문서 개요를 갖춘 네이티브 마
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "서식 도구 모음과 문서 개요 패널을 갖춘 전체 편집기입니다."
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "이번 업데이트는 미리보기에 표시되는 내용과 검색이 이동하는 위치를 고쳤습니다."
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "미리보기가 목록, 코드 블록, 수식, 이미지를 노트에 적힌 그대로 보여 줍니다."
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "미리보기에서 찾기가 긴 노트에서도 일치 항목 바로 그 위치로 이동하며, 찾기 막대가 좁은 창에도 들어갑니다."
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "정규식 검색에서 단어 단위 일치, 줄 시작, 줄 끝이 올바르게 작동합니다."
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "다른 노트 위에 놓은 노트는 그 노트의 폴더로 이동하고, 폴더는 이름을 바꾸거나 옮겨도 열린 상태로 유지됩니다."
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "별도 창에서 연 파일에서도 할 일 체크 상자가 작동합니다."
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "다른 노트는 맨 위부터 열리고, 원격 이미지는 서버 오류 후 다시 불러옵니다."
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "이 업데이트는 노트를 보호하고 많은 버그를 수정합니다."
 

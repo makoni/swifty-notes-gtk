@@ -1334,6 +1334,27 @@ msgstr "Anteprima Markdown nativa con la struttura del documento per muoversi ne
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Editor completo con la barra di formattazione e il pannello della struttura del documento."
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "Questo aggiornamento corregge ciò che mostra l’anteprima e dove porta la ricerca."
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "L’anteprima mostra elenchi, blocchi di codice, formule e immagini così come sono scritti nella nota."
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "La ricerca nell’anteprima va alla corrispondenza stessa, anche nelle note lunghe, e la barra di ricerca entra nei riquadri stretti."
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "Parola intera, inizio riga e fine riga funzionano correttamente nelle ricerche con espressioni regolari."
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "Una nota rilasciata su un’altra va nella cartella di quella nota, e le cartelle restano aperte quando le rinomini o le sposti."
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "Le caselle delle attività funzionano nei file aperti in una finestra propria."
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "Un’altra nota si apre dall’inizio, e le immagini remote si caricano di nuovo dopo un errore del server."
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "Questo aggiornamento protegge le tue note e corregge molti errori."
 

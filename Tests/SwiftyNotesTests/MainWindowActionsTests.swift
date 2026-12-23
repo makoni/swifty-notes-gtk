@@ -508,7 +508,7 @@ struct MainWindowActionsTests {
         #expect(window.debugHasAboutDialog)
         #expect(window.debugAboutDialogSnapshot == .init(
             applicationName: "Swifty Notes",
-            version: "1.6.3",
+            version: "1.6.4",
             developerName: "Sergey Armodin",
             copyright: "© 2026 Sergey Armodin",
             website: "https://github.com/makoni/swifty-notes-gtk",

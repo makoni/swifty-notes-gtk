@@ -1334,6 +1334,27 @@ msgstr "Native Markdown-voorbeeld met het documentoverzicht om door lange notiti
 msgid "Full editor with the formatting toolbar and the document outline panel."
 msgstr "Volledige editor met de opmaakwerkbalk en het paneel met het documentoverzicht."
 
+msgid "This update fixes what the preview shows and where search takes you."
+msgstr "Deze update verbetert wat het voorbeeld toont en waar zoeken je brengt."
+
+msgid "The preview shows lists, code blocks, formulas and pictures the way they are written in the note."
+msgstr "Het voorbeeld toont lijsten, codeblokken, formules en afbeeldingen zoals ze in de notitie staan."
+
+msgid "Find in the preview goes to the match itself, also in long notes, and the find bar fits in narrow panes."
+msgstr "Zoeken in het voorbeeld gaat naar de treffer zelf, ook in lange notities, en de zoekbalk past in smalle deelvensters."
+
+msgid "Whole word, line start and line end work properly in regular expression searches."
+msgstr "Heel woord, regelbegin en regeleinde werken goed bij zoeken met reguliere expressies."
+
+msgid "A note dropped on another note goes to that note's folder, and folders stay open when you rename or move them."
+msgstr "Een notitie die je op een andere neerzet, gaat naar de map van die notitie, en mappen blijven open als je ze hernoemt of verplaatst."
+
+msgid "Task checkboxes work in files opened in their own window."
+msgstr "Selectievakjes van taken werken in bestanden die in een eigen venster zijn geopend."
+
+msgid "Another note opens at its top, and remote pictures load again after a server error."
+msgstr "Een andere notitie opent bovenaan, en externe afbeeldingen worden na een serverfout opnieuw geladen."
+
 msgid "This update protects your notes and fixes many bugs."
 msgstr "Deze update beschermt je notities en verhelpt veel fouten."
 

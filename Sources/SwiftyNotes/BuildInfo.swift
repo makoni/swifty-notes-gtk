@@ -1,7 +1,7 @@
 import Foundation
 
 enum BuildInfo {
-    private static let defaultVersion = "1.6.3"
+    private static let defaultVersion = "1.6.4"
 
     /// Source of truth resolution order:
     /// 1. `SWIFTY_NOTES_VERSION` env var — Linux release flow exports
