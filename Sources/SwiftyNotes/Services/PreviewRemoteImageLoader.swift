@@ -101,6 +101,8 @@ extension PreviewRemoteImageLoader {
 
     func persistDownloadedImage(from temporaryURL: URL?, remoteURL: URL, response: URLResponse?) -> URL? {
         guard let temporaryURL else { return nil }
+        // The page of an error is no image, and must not be kept as one.
+        if let status = (response as? HTTPURLResponse)?.statusCode, !(200 ..< 300).contains(status) { return nil }
 
         do {
             try fileManager.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)

@@ -145,6 +145,16 @@ struct PreviewRemoteImageLoaderTests {
         func wait() -> Bool { done.wait(timeout: .now() + 10) == .success }
     }
 
+    @Test("The page of a server error is not kept as the image (#134)", arguments: ["503 Service Unavailable", "404 Not Found"])
+    func serverErrorIsNoImage(status: String) throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let loader = PreviewRemoteImageLoader(cacheDirectory: temp)
+        let failing = try OneShotServer(size: 50_000, declaresLength: true, status: status)
+        #expect(load(failing.url, with: loader) == nil)
+        #expect(!FileManager.default.fileExists(atPath: temp.path(percentEncoded: false)))
+    }
+
     /// Answers one request with `size` bytes, as long as anybody reads them.
     private final class OneShotServer: @unchecked Sendable {
         let url: URL
@@ -152,7 +162,7 @@ struct PreviewRemoteImageLoaderTests {
         private var sent = 0
         var sentBytes: Int { lock.withLock { sent } }
 
-        init(size: Int, declaresLength: Bool) throws {
+        init(size: Int, declaresLength: Bool, status: String = "200 OK") throws {
             let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
             var address = sockaddr_in()
             address.sin_family = sa_family_t(AF_INET)
@@ -171,7 +181,7 @@ struct PreviewRemoteImageLoaderTests {
                 defer { close(connection) }
                 var request = [UInt8](repeating: 0, count: 4096)
                 _ = recv(connection, &request, request.count, 0)
-                let header = "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nConnection: close\r\n"
+                let header = "HTTP/1.1 \(status)\r\nContent-Type: image/png\r\nConnection: close\r\n"
                     + (declaresLength ? "Content-Length: \(size)\r\n" : "") + "\r\n"
                 _ = Array(header.utf8).withUnsafeBytes { send(connection, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
                 let chunk = [UInt8](repeating: 0, count: 50_000)
