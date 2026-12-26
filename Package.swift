@@ -109,7 +109,7 @@ let package = Package(
             bundledPath: "flatpak-deps/swift-adwaita",
             overridePath: localSwiftAdwaitaPath,
             remoteURL: "https://github.com/makoni/swift-adwaita.git",
-            // Pinned to the 2.1.1 release. What this app needs from the
+            // Pinned to the 2.2.0 release. What this app needs from the
             // library arrived in 1.6.0 and is still the floor:
             //   * Window.isActive — routes app-level accelerators to the
             //     focused external document window.
@@ -150,11 +150,16 @@ let package = Package(
             // full test suite aborted near its end: the toggle wrapper's qdata
             // key was a freed string, and a wrapper could be released on a
             // GL thread as it exited.
+            // 2.2.0 makes Widget.onSizeAllocate fire: the formatting toolbar
+            // follows the window's width in Editor mode, too
+            // (MainWindowCoreTests guards it). It also keeps a wrapper whose
+            // widget another thread releases, and fixes setting non-ASCII
+            // text on an Entry.
             // Still pinned by revision rather than by version: the Flatpak
             // manifest needs a commit for its git source either way, and a
             // bump should follow validating a newer upstream rather than
             // SemVer auto-resolution.
-            revision: "f503642caab043bce5115683c0e9c6b7ad88e6d7"
+            revision: "a757fbe62a41a711a2a4350d4c3558b659203ff7"
         ),
         sourceDependency(
             bundledPath: "flatpak-deps/swift-markdown",

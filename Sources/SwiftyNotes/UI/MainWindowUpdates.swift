@@ -26,11 +26,9 @@ extension MainWindow {
             fetchLatestRelease: fetcher,
         )
         // Detached so the body runs on the global cooperative pool
-        // instead of inheriting MainActor. GTK blocks the main thread
-        // inside `g_main_loop_run`, which means a MainActor-isolated
-        // Task never gets scheduled — the launch-time check would sit
-        // queued forever. Hop back onto the GLib loop via
-        // `MainContext.idle` to touch widgets safely.
+        // instead of inheriting MainActor. Hop back onto the GLib loop
+        // via `MainContext.idle` to touch widgets safely: that also works
+        // where a GLib loop runs without an `Application` (the tests).
         //
         // The handler is built here on the MainActor and captures
         // `[weak self]` from MainActor context. Because it's a

@@ -484,10 +484,8 @@ final class MarkdownPreview {
         }
         rootScroll.addController(zoomScrollController)
 
-        // GtkWidget does not expose `width` as a GObject property, so
-        // `notify::width` (the basis for swift-adwaita's onSizeAllocate)
-        // never fires on resize. A per-frame tick callback is the
-        // robust way to react to allocation changes — it's a single
+        // Images are resized before the frame is laid out, not from inside
+        // the layout as swift-adwaita's onSizeAllocate would do it. It's a single
         // integer compare per frame, only triggers a refresh when the
         // width actually changes, and avoids missing the case where
         // the user widens the preview pane beyond its initial width.

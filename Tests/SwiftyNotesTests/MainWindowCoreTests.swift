@@ -752,6 +752,49 @@ struct MainWindowCoreTests {
         #expect(window.debugToolbarTooltips["formatTask"] == "Prefix the selected lines as a task list")
     }
 
+    @Test("The formatting toolbar follows the window's width in Editor mode") @MainActor
+    func theFormattingToolbarFollowsTheWindowsWidthInEditorMode() throws {
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.toolbarresize")
+        try app.register()
+        let window = MainWindow(
+            application: app,
+            state: AppState(persistedState: WorkspaceState(isOutlineVisible: false)),
+            stateStore: WorkspaceStateStore(stateFileURL: temp.appendingPathComponent("workspace.json", isDirectory: false)),
+            repository: NotesRepository(notesDirectory: temp),
+            renderer: MarkdownRenderer(),
+            autosave: AutosaveCoordinator(),
+        )
+        window.debugLoadInitialNotes()
+        window.present()
+        defer { window.window.close() }
+        window.setViewMode(.editor, animated: false)
+
+        let threshold = window.debugEditorFormattingToolbarCompactThreshold
+        let toolbar = window.editorFormattingToolbar.scrolled
+        // Only the window is resized: nothing else tells the toolbar.
+        func resize(to width: Int, until isReached: (Int) -> Bool) {
+            window.window.setDefaultSize(width: width, height: 700)
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(5))
+            while !isReached(toolbar.width), clock.now < deadline {
+                MainContext.pump(for: .milliseconds(10))
+            }
+            MainContext.pump(for: .milliseconds(200))
+        }
+
+        for _ in 0 ..< 2 {
+            resize(to: threshold + 600) { $0 >= threshold }
+            try #require(toolbar.width >= threshold)
+            #expect(!window.debugEditorFormattingToolbarSnapshot.isCompact)
+
+            resize(to: threshold - 40) { $0 > 0 && $0 < threshold }
+            try #require(toolbar.width < threshold)
+            #expect(window.debugEditorFormattingToolbarSnapshot.isCompact)
+        }
+    }
+
     @Test("Main window formatting toolbar uses compact icon mode when editor narrows") @MainActor
     func mainWindowFormattingToolbarUsesCompactIconModeWhenEditorNarrows() throws {
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
