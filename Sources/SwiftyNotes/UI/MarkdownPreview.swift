@@ -2910,14 +2910,90 @@ final class MarkdownPreview {
         }
 
         let scroll = ScrolledWindow(child: grid)
-        scroll.setPolicy(horizontal: .automatic, vertical: .never)
-        scroll.propagateNaturalHeight = true
+        scroll.setPolicy(horizontal: GTK_POLICY_AUTOMATIC, vertical: GTK_POLICY_EXTERNAL)
+        scroll.propagateNaturalHeight = false
         scroll.propagateNaturalWidth = false
+        scroll.kineticScrolling = false
         scroll.hexpand = true
         scroll.halign = .fill
         scroll.addCSSClass("preview-table-scroll")
         wrapper.append(scroll)
+        if let layout = Self.makeTableCardLayout() {
+            gtk_widget_set_layout_manager(wrapper.widgetPointer, layout)
+        }
         return wrapper
+    }
+
+    /// Height-for-width layout manager for table cards.
+    ///
+    /// A `GtkScrolledWindow` with `hscrollbar-policy = AUTOMATIC` reports
+    /// `GTK_SIZE_REQUEST_CONSTANT_SIZE` and measures its child vertically with
+    /// `for_size = -1`, which returns the inner `GtkGrid`'s height at its
+    /// narrowest column width (`tableColumnReadableMinChars`) — leaving large
+    /// trailing blank space whenever the pane is wider than that minimum (and
+    /// never shrinking when switching from Split view to standalone Preview).
+    ///
+    /// Measuring the inner `GtkGrid` vertically at `max(forSize, gridMinW)`
+    /// gives the card the exact wrapped height for the current pane width while
+    /// preserving horizontal scrolling when `forSize < gridMinW`.
+    private static func makeTableCardLayout() -> UnsafeMutablePointer<GtkLayoutManager>? {
+        gtk_custom_layout_new(
+            { _ in GTK_SIZE_REQUEST_HEIGHT_FOR_WIDTH },
+            { widget, orientation, forSize, minimum, natural, minimumBaseline, naturalBaseline in
+                minimumBaseline?.pointee = -1
+                naturalBaseline?.pointee = -1
+                guard let widget, let scroll = gtk_widget_get_first_child(widget) else {
+                    minimum?.pointee = 0
+                    natural?.pointee = 0
+                    return
+                }
+
+                var scrollMin: gint = 0
+                var scrollNat: gint = 0
+                gtk_widget_measure(scroll, orientation, forSize, &scrollMin, &scrollNat, nil, nil)
+
+                if orientation == GTK_ORIENTATION_HORIZONTAL {
+                    minimum?.pointee = scrollMin
+                    natural?.pointee = scrollNat
+                    return
+                }
+
+                let scrollOpaque = OpaquePointer(scroll)
+                guard let viewport = gtk_scrolled_window_get_child(scrollOpaque),
+                      let grid = gtk_widget_get_first_child(viewport)
+                else {
+                    minimum?.pointee = scrollMin
+                    natural?.pointee = scrollNat
+                    return
+                }
+
+                var gridMinW: gint = 0
+                var gridNatW: gint = 0
+                gtk_widget_measure(grid, GTK_ORIENTATION_HORIZONTAL, -1, &gridMinW, &gridNatW, nil, nil)
+
+                let measureWidth: gint = forSize >= 0 ? max(forSize, gridMinW) : -1
+                var gridMinH: gint = 0
+                var gridNatH: gint = 0
+                gtk_widget_measure(grid, GTK_ORIENTATION_VERTICAL, measureWidth, &gridMinH, &gridNatH, nil, nil)
+
+                var scrollbarMinH: gint = 0
+                var scrollbarNatH: gint = 0
+                if forSize >= 0,
+                   forSize < gridMinW,
+                   gtk_scrolled_window_get_overlay_scrolling(scrollOpaque) == 0,
+                   let hscrollbar = gtk_scrolled_window_get_hscrollbar(scrollOpaque)
+                {
+                    gtk_widget_measure(hscrollbar, GTK_ORIENTATION_VERTICAL, -1, &scrollbarMinH, &scrollbarNatH, nil, nil)
+                }
+
+                minimum?.pointee = max(scrollMin, gridMinH + scrollbarMinH)
+                natural?.pointee = max(scrollNat, gridNatH + scrollbarNatH)
+            },
+            { widget, width, height, baseline in
+                guard let widget, let scroll = gtk_widget_get_first_child(widget) else { return }
+                gtk_widget_allocate(scroll, width, height, baseline, nil)
+            },
+        )
     }
 
     /// Pure per-cell searchable-offset geometry for a table block, in the

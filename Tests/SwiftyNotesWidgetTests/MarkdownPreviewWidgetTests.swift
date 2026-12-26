@@ -515,7 +515,92 @@ struct MarkdownPreviewWidgetTests {
 
         let scrollHeight = Int(gtk_widget_get_height(scroll.widgetPointer))
         let gridHeight = Int(gtk_widget_get_height(grid.widgetPointer))
-        #expect(gridHeight > 0 && scrollHeight >= gridHeight, "expected ScrolledWindow height (\(scrollHeight)) to fit wrapped grid height (\(gridHeight))")
+        #expect(
+            gridHeight > 0 && scrollHeight >= gridHeight && scrollHeight <= gridHeight + 4,
+            "expected ScrolledWindow height (\(scrollHeight)) to match wrapped grid height (\(gridHeight)) without trailing blank space",
+        )
+    }
+
+    @Test("Preview table height shrinks to match unwrapped grid when pane widens") @MainActor
+    func previewTableHeightTracksAllocatedWidthWithoutTrailingBlankSpace() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-height-tracks-width")
+        try app.register()
+
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 400, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("Area"), .plain("What it shows")],
+                rows: [
+                    [.plain("Toolbar"), .plain("Quick formatting without memorizing syntax")],
+                    [.plain("Split view"), .plain("Write and review side by side")],
+                    [.plain("CLI"), .plain("Automate the same file-backed notes")],
+                    [.plain("Math"), .plain("TeX formulas between $ and $$")],
+                ],
+                alignments: [.leading, .leading],
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        guard let card = preview.container.children().first,
+              let scroll = firstScrolledWindow(withCSSClass: "preview-table-scroll", in: preview.container),
+              let grid = firstGrid(withCSSClass: "preview-table-grid", in: preview.container)
+        else {
+            Issue.record("Expected table card, scroll window and grid")
+            return
+        }
+
+        let narrowGridHeight = Int(gtk_widget_get_height(grid.widgetPointer))
+        let narrowScrollHeight = Int(gtk_widget_get_height(scroll.widgetPointer))
+        let narrowCardHeight = Int(gtk_widget_get_height(card.widgetPointer))
+        #expect(
+            narrowGridHeight > 0 && narrowScrollHeight >= narrowGridHeight && narrowScrollHeight <= narrowGridHeight + 4,
+            "narrow pane: expected scroll height (\(narrowScrollHeight)) to match grid height (\(narrowGridHeight))",
+        )
+
+        // Widen the window (matching switching from Split view to standalone Preview).
+        window.setDefaultSize(width: 900, height: 600)
+        pumpMainContext(for: .milliseconds(120))
+
+        let wideGridHeight = Int(gtk_widget_get_height(grid.widgetPointer))
+        let wideScrollHeight = Int(gtk_widget_get_height(scroll.widgetPointer))
+        let wideCardHeight = Int(gtk_widget_get_height(card.widgetPointer))
+        #expect(
+            wideGridHeight < narrowGridHeight,
+            "expected widening pane to unwrap rows and reduce grid height (\(wideGridHeight) vs \(narrowGridHeight))",
+        )
+        #expect(
+            wideScrollHeight >= wideGridHeight && wideScrollHeight <= wideGridHeight + 4,
+            "wide pane: expected scroll height (\(wideScrollHeight)) to match grid height (\(wideGridHeight))",
+        )
+        #expect(
+            wideCardHeight < narrowCardHeight,
+            "expected table card height to shrink when widened (\(wideCardHeight) vs \(narrowCardHeight))",
+        )
+
+        // Narrow back down (matching switching from Preview back to Split view).
+        window.setDefaultSize(width: 400, height: 600)
+        pumpMainContext(for: .milliseconds(120))
+
+        let reNarrowGridHeight = Int(gtk_widget_get_height(grid.widgetPointer))
+        let reNarrowScrollHeight = Int(gtk_widget_get_height(scroll.widgetPointer))
+        #expect(
+            reNarrowGridHeight > wideGridHeight,
+            "expected narrowing pane to re-wrap rows and grow grid height (\(reNarrowGridHeight) vs \(wideGridHeight))",
+        )
+        #expect(
+            reNarrowScrollHeight >= reNarrowGridHeight && reNarrowScrollHeight <= reNarrowGridHeight + 4,
+            "re-narrowed pane: expected scroll height (\(reNarrowScrollHeight)) to match grid height (\(reNarrowGridHeight))",
+        )
     }
 
     @Test("Preview table with many columns scrolls horizontally at readable column widths") @MainActor
