@@ -216,6 +216,9 @@ msgstr "Code naar het klembord kopiëren"
 msgid "Copy note ID"
 msgstr "Notitie-id kopiëren"
 
+msgid "Copy table to clipboard"
+msgstr "Tabel naar het klembord kopiëren"
+
 msgid "Could not add image"
 msgstr "Kan de afbeelding niet toevoegen"
 

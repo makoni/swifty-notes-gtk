@@ -216,6 +216,9 @@ msgstr "Copiar o código para a área de transferência"
 msgid "Copy note ID"
 msgstr "Copiar o ID da nota"
 
+msgid "Copy table to clipboard"
+msgstr "Copiar a tabela para a área de transferência"
+
 msgid "Could not add image"
 msgstr "Não foi possível adicionar a imagem"
 

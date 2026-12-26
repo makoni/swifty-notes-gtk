@@ -95,5 +95,17 @@ struct TableHighlightLayoutTests {
         )
         #expect(widths == [2, 6, MarkdownPreview.tableColumnReadableMinChars, 1])
     }
+
+    @Test("A copied table is tab-separated, with the columns the preview shows") func copiedTableIsTabSeparated() {
+        let text = MarkdownPreview.tableClipboardText(
+            headers: [.plain("A"), .plain("B")],
+            rows: [
+                [RenderedText(markup: "<b>x</b> &amp; y", plainText: "x & y"), .plain("two\nlines\tand a tab")],
+                [.plain("short")],
+                [.plain("1"), .plain("2"), .plain("not shown")],
+            ],
+        )
+        #expect(text == "A\tB\nx & y\ttwo lines and a tab\nshort\t\n1\t2")
+    }
 }
 #endif

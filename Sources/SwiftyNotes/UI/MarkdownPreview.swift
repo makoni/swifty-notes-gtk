@@ -296,6 +296,19 @@ final class MarkdownPreview {
         padding: 10px 14px;
         font-weight: 700;
         border-bottom: 2px solid alpha(@window_fg_color, 0.16);
+        /* Tall enough for the copy button, so it stays off the first row. */
+        min-height: 22px;
+    }
+
+    /* The copy button sits over the end of the header row. The whole column
+       leaves it room, so its heading stays aligned with its cells. The
+       grid's direction decides the side: a cell may have its own. */
+    .preview-table-grid:dir(ltr) .preview-table-last-column {
+        padding-right: 46px;
+    }
+
+    .preview-table-grid:dir(rtl) .preview-table-last-column {
+        padding-left: 46px;
     }
 
     .preview-table-row-divider {
@@ -1072,8 +1085,9 @@ final class MarkdownPreview {
     }
 
     /// The cell Labels inside a table card, in row-major attachment order.
-    /// ``makeTable`` builds `Box(.card) → ScrolledWindow → Viewport → Grid`
-    /// and tags every cell Label with the `preview-table-body` CSS class.
+    /// ``makeTable`` builds `Overlay(.card) → Box → ScrolledWindow → Viewport
+    /// → Grid` and tags every cell Label with the `preview-table-body` CSS
+    /// class.
     private static func locateTableCellLabelPointers(in widget: Widget) -> [OpaquePointer] {
         var result: [OpaquePointer] = []
         if let label = widget.tryCast(Label.self), label.hasCSSClass("preview-table-body") {
@@ -2262,7 +2276,11 @@ final class MarkdownPreview {
         overlay.halign = .fill
         overlay.overflow = .hidden
         overlay.child = inner
-        overlay.addOverlay(makeCodeBlockCopyButton(for: code))
+        let copyButton = makeCopyButton(label: "Copy code to clipboard".localized) { code }
+        copyButton.addCSSClass("preview-code-copy")
+        copyButton.marginTop = 8
+        copyButton.marginEnd = 8
+        overlay.addOverlay(copyButton)
         return overlay
     }
 
@@ -2328,17 +2346,16 @@ final class MarkdownPreview {
     private static let copyIconName = "edit-copy-symbolic"
     private static let copyConfirmedIconName = "object-select-symbolic"
 
-    private func makeCodeBlockCopyButton(for code: String) -> Button {
+    /// A copy button for the top end corner of a block's overlay. `text` is
+    /// asked for only when the button is clicked.
+    private func makeCopyButton(label: String, text: @escaping () -> String) -> Button {
         let button = Button(iconName: Self.copyIconName)
         button.addCSSClass("osd")
         button.addCSSClass("circular")
-        button.addCSSClass("preview-code-copy")
         button.halign = .end
         button.valign = .start
-        button.marginTop = 8
-        button.marginEnd = 8
-        button.tooltipText = "Copy code to clipboard".localized
-        button.setAccessibleLabel("Copy code to clipboard".localized)
+        button.tooltipText = label
+        button.setAccessibleLabel(label)
         // Outer capture is strong on purpose: GTK owns the underlying
         // widget but nothing else holds the Swift Button wrapper, so a
         // weak capture here would dangle by the time the signal fires.
@@ -2351,8 +2368,8 @@ final class MarkdownPreview {
         // the widget has already been destroyed (for example when the
         // preview unmounts mid-test). A weak grab there keeps the
         // timeout a no-op instead of writing to a freed GtkButton.
-        button.onClicked { [button, code] in
-            button.clipboard.setText(code)
+        button.onClicked { [button] in
+            button.clipboard.setText(text())
             button.iconName = Self.copyConfirmedIconName
             MainContext.task(after: .seconds(1)) { [weak button] in
                 button?.iconName = Self.copyIconName
@@ -2819,6 +2836,20 @@ final class MarkdownPreview {
         text.split(whereSeparator: \.isWhitespace).contains { $0.count > tableWordMaxChars }
     }
 
+    /// A table as tab-separated plain text, one line per row, which
+    /// spreadsheets paste as cells. Holds the cells the preview shows: short
+    /// rows are padded and cells beyond the header's columns are left out.
+    static func tableClipboardText(headers: [RenderedText], rows: [[RenderedText]]) -> String {
+        ([headers] + rows).map { row in
+            headers.indices.map { column in
+                guard column < row.count else { return "" }
+                return row[column].plainText
+                    .split { $0 == "\t" || $0.isNewline }
+                    .joined(separator: " ")
+            }.joined(separator: "\t")
+        }.joined(separator: "\n")
+    }
+
     /// Computes each column's `widthChars` floor from the table's header and
     /// body cells.
     static func tableColumnMinChars(
@@ -2840,17 +2871,17 @@ final class MarkdownPreview {
     }
 
     private func makeTable(headers: [RenderedText], rows: [[RenderedText]], alignments: [RenderedTableAlignment]) -> Widget {
-        let wrapper = Box(orientation: .vertical, spacing: 0)
-        wrapper.addCSSClass("card")
-        wrapper.addCSSClass("preview-table-card")
-        wrapper.hexpand = true
-        wrapper.vexpand = false
-        wrapper.halign = .fill
-        wrapper.valign = .start
-        wrapper.overflow = .hidden
+        let card = Overlay()
+        card.addCSSClass("card")
+        card.addCSSClass("preview-table-card")
+        card.hexpand = true
+        card.vexpand = false
+        card.halign = .fill
+        card.valign = .start
+        card.overflow = .hidden
 
         let columnCount = headers.count
-        guard columnCount > 0 else { return wrapper }
+        guard columnCount > 0 else { return card }
 
         let minChars = Self.tableColumnMinChars(headers: headers, rows: rows)
 
@@ -2874,6 +2905,9 @@ final class MarkdownPreview {
                 label.addCSSClass("preview-table-header")
             } else if hasBottomDivider {
                 label.addCSSClass("preview-table-row-divider")
+            }
+            if column == columnCount - 1 {
+                label.addCSSClass("preview-table-last-column")
             }
             // Wrapping between words makes the longest word the cell's
             // minimum width, in the font it is drawn in.
@@ -2938,11 +2972,22 @@ final class MarkdownPreview {
         scroll.halign = .fill
         scroll.addCSSClass("preview-table-scroll")
         Self.leaveVerticalScrollingToThePreview(scroll)
-        wrapper.append(scroll)
+
+        let content = Box(orientation: .vertical, spacing: 0)
+        content.append(scroll)
         if let layout = Self.makeTableCardLayout() {
-            gtk_widget_set_layout_manager(wrapper.widgetPointer, layout)
+            gtk_widget_set_layout_manager(content.widgetPointer, layout)
         }
-        return wrapper
+        card.child = content
+
+        let copyButton = makeCopyButton(label: "Copy table to clipboard".localized) {
+            Self.tableClipboardText(headers: headers, rows: rows)
+        }
+        copyButton.addCSSClass("preview-table-copy")
+        copyButton.marginTop = 4
+        copyButton.marginEnd = 6
+        card.addOverlay(copyButton)
+        return card
     }
 
     /// Lets the wheel scroll the note while the pointer is over a table.

@@ -209,6 +209,9 @@ msgstr "コードをクリップボードにコピー"
 msgid "Copy note ID"
 msgstr "ノートIDをコピー"
 
+msgid "Copy table to clipboard"
+msgstr "表をクリップボードにコピー"
+
 msgid "Could not add image"
 msgstr "画像を追加できませんでした"
 

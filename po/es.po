@@ -216,6 +216,9 @@ msgstr "Copiar el código al portapapeles"
 msgid "Copy note ID"
 msgstr "Copiar el identificador de la nota"
 
+msgid "Copy table to clipboard"
+msgstr "Copiar la tabla al portapapeles"
+
 msgid "Could not add image"
 msgstr "No se pudo añadir la imagen"
 

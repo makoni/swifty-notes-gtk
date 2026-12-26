@@ -244,6 +244,9 @@ msgstr "نسخ الشفرة إلى الحافظة"
 msgid "Copy note ID"
 msgstr "نسخ معرّف الملاحظة"
 
+msgid "Copy table to clipboard"
+msgstr "نسخ الجدول إلى الحافظة"
+
 msgid "Could not add image"
 msgstr "تعذّر إضافة الصورة"
 

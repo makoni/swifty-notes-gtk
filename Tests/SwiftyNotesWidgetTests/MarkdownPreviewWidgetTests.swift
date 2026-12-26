@@ -744,6 +744,53 @@ struct MarkdownPreviewWidgetTests {
         #expect(urlWidth.minimum * 2 < urlWidth.natural, "a URL should break instead of forcing its column wide")
     }
 
+    @Test("Preview table Copy button copies the table and stays inside the header row") @MainActor
+    func previewTableCopyButtonCopiesTheTable() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-copy-button")
+        try app.register()
+
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 480, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("Name"), .plain("Value")],
+                rows: [[.plain("Alpha"), .plain("One")]],
+                alignments: [.leading, .trailing],
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        let copyButton = try #require(firstButton(in: preview.container))
+        #expect(copyButton.tooltipText == "Copy table to clipboard")
+        #expect(copyButton.iconName == "edit-copy-symbolic")
+
+        let header = try #require(firstLabel(withCSSClass: "preview-table-header", in: preview.container))
+        func bottom(of widget: Widget) -> Float {
+            var bounds = graphene_rect_t()
+            _ = gtk_widget_compute_bounds(widget.widgetPointer, preview.container.widgetPointer, &bounds)
+            return bounds.origin.y + bounds.size.height
+        }
+        #expect(bottom(of: copyButton) > 0)
+        #expect(bottom(of: copyButton) <= bottom(of: header), "the button covers the first row")
+
+        copyButton.emitClicked()
+        #expect(copyButton.iconName == "object-select-symbolic")
+        // The read finishes on the GTK main loop, which only runs when pumped.
+        var copied: String?
+        copyButton.clipboard.readText { copied = $0 }
+        pumpMainContext(for: .milliseconds(1400))
+        #expect(copied == "Name\tValue\nAlpha\tOne")
+        #expect(copyButton.iconName == "edit-copy-symbolic")
+    }
+
     @Test("Preview table right-aligns a ---: column in a mirrored table and for right-to-left text") @MainActor
     func previewTableRightAlignsAColumnWhateverTheDirection() throws {
         let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-right-aligned")

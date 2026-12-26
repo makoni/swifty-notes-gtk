@@ -225,6 +225,9 @@ msgstr "Скопировать код в буфер обмена"
 msgid "Copy note ID"
 msgstr "Скопировать ID заметки"
 
+msgid "Copy table to clipboard"
+msgstr "Скопировать таблицу в буфер обмена"
+
 msgid "Could not add image"
 msgstr "Не удалось добавить изображение"
 
