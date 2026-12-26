@@ -284,6 +284,24 @@ final class MarkdownPreview {
         background-color: transparent;
     }
 
+    .preview-table-grid {
+        padding: 0;
+    }
+
+    .preview-table-cell {
+        padding: 8px 14px;
+    }
+
+    .preview-table-header {
+        padding: 10px 14px;
+        font-weight: 700;
+        border-bottom: 2px solid alpha(@window_fg_color, 0.16);
+    }
+
+    .preview-table-row-divider {
+        border-bottom: 1px solid alpha(@window_fg_color, 0.08);
+    }
+
     /* A background too faint to see (it changes no pixel by more than
        one level), so that GTK repaints a text widget's whole box when
        the widget moves. GTK sizes a text node by its glyphs' unhinted
@@ -358,33 +376,29 @@ final class MarkdownPreview {
     }
     private(set) var blockTextSpans: [Int: BlockTextSpan] = [:]
 
-    /// One table cell's position in two coordinate spaces:
-    /// `searchableOffset` is the cell's start in the flat,
-    /// `"\n"`-joined searchable string the search engine matches
-    /// against (see ``MarkdownSearchEngine/searchableText(for:)``);
-    /// `labelOffset` is the cell body's start (in `Character`s) inside
-    /// the column-aligned monospace `Label.text` the table renders to.
-    /// `labelOffset` is `nil` for a cell with no rendered field — an
-    /// over-long row carrying more cells than there are columns; such a
-    /// cell is searchable but can't be highlighted, so its matches are
-    /// skipped. `length` is the cell's plain-text `Character` count,
-    /// identical in both spaces.
+    /// One table cell's position in searchable-space paired with its
+    /// rendered cell `Label` in the table's `GtkGrid`:
+    /// - `searchableOffset` is the cell's start in the flat, `"\n"`-joined
+    ///   searchable string the search engine matches against (see
+    ///   ``MarkdownSearchEngine/searchableText(for:)``).
+    /// - `length` is the cell's plain-text `Character` count.
+    /// - `cellIndex` is the row-major index (`gridRow * columnCount + col`)
+    ///   inside the table's `GtkGrid`, or `nil` for an extra cell in an
+    ///   over-long ragged row beyond `headers.count`.
+    /// - `labelPointer` fills in during ``attachWidgetPointersToBlockSpans``
+    ///   once the grid's cell `Label`s exist.
     struct TableCellGeometry: Equatable {
         let searchableOffset: Int
         let length: Int
-        let labelOffset: Int?
+        let cellIndex: Int?
+        var labelPointer: OpaquePointer?
     }
 
-    /// Highlight mapping for a single table block: the rendered card's
-    /// monospace `Label` (filled in by the post-render walk, like
-    /// ``BlockTextSpan/labelPointer``) plus the per-cell geometry that
-    /// translates a match in searchable-space into a range in the
-    /// label's aligned text. Tables need this richer model because one
-    /// block renders to one Label holding N cells across two coordinate
-    /// spaces — ``BlockTextSpan``'s single offset can't represent that.
+    /// Highlight mapping for a single table block: per-cell geometry
+    /// translating a match in searchable-space directly into the matching
+    /// cell `Label` and its cell-local `Character` range.
     struct TableHighlightSpan: Equatable {
-        var labelPointer: OpaquePointer?
-        let cells: [TableCellGeometry]
+        var cells: [TableCellGeometry]
     }
     private(set) var tableHighlightSpans: [Int: TableHighlightSpan] = [:]
 
@@ -992,16 +1006,16 @@ final class MarkdownPreview {
     }
 
     /// Records the per-cell highlight geometry for a table block. The
-    /// `labelPointer` fills in later in ``attachWidgetPointersToBlockSpans``
-    /// once the card's monospace Label exists.
+    /// `labelPointer` on each cell fills in later in
+    /// ``attachWidgetPointersToBlockSpans`` once the grid's cell Labels exist.
     private func recordTableSpans(
         blockIndex: Int,
         headers: [RenderedText],
         rows: [[RenderedText]],
-        alignments: [RenderedTableAlignment],
+        alignments _: [RenderedTableAlignment],
     ) {
-        let layout = Self.tableLayout(headers: headers, rows: rows, alignments: alignments)
-        tableHighlightSpans[blockIndex] = TableHighlightSpan(labelPointer: nil, cells: layout.cells)
+        let cells = Self.tableCellGeometries(headers: headers, rows: rows)
+        tableHighlightSpans[blockIndex] = TableHighlightSpan(cells: cells)
     }
 
     /// Walks the rendered row widgets and writes Label pointers
@@ -1036,31 +1050,41 @@ final class MarkdownPreview {
                     codeBlockBuffers[blockIndex] = buffer
                 }
             }
-            if case .table = row, let labelPointer = Self.locateTableLabelPointer(in: widget) {
+            if case .table = row {
+                let labelPointers = Self.locateTableCellLabelPointers(in: widget)
                 for (blockIndex, mappedRow) in blockToRowIndex
                 where mappedRow == rowIndex && tableHighlightSpans[blockIndex] != nil
                 {
-                    tableHighlightSpans[blockIndex]?.labelPointer = labelPointer
+                    if var span = tableHighlightSpans[blockIndex] {
+                        for index in span.cells.indices {
+                            if let cellIndex = span.cells[index].cellIndex,
+                               cellIndex < labelPointers.count
+                            {
+                                span.cells[index].labelPointer = labelPointers[cellIndex]
+                            } else {
+                                span.cells[index].labelPointer = nil
+                            }
+                        }
+                        tableHighlightSpans[blockIndex] = span
+                    }
                 }
             }
         }
     }
 
-    /// The monospace body Label inside a table card. ``makeTable``
-    /// builds `Box(.card) → ScrolledWindow → Viewport → Label` and tags
-    /// the body with the `preview-table-body` CSS class. Select by that
-    /// class rather than by position, so a future caption/footer Label
-    /// added to the card can't be mistaken for the body.
-    private static func locateTableLabelPointer(in widget: Widget) -> OpaquePointer? {
+    /// The cell Labels inside a table card, in row-major attachment order.
+    /// ``makeTable`` builds `Box(.card) → ScrolledWindow → Viewport → Grid`
+    /// and tags every cell Label with the `preview-table-body` CSS class.
+    private static func locateTableCellLabelPointers(in widget: Widget) -> [OpaquePointer] {
+        var result: [OpaquePointer] = []
         if let label = widget.tryCast(Label.self), label.hasCSSClass("preview-table-body") {
-            return label.opaquePointer
+            result.append(label.opaquePointer)
+            return result
         }
         for child in widget.children() {
-            if let found = locateTableLabelPointer(in: child) {
-                return found
-            }
+            result += locateTableCellLabelPointers(in: child)
         }
-        return nil
+        return result
     }
 
     private static func locateTargetLabelPointer(in widget: Widget, for row: PreviewRow) -> OpaquePointer? {
@@ -1304,45 +1328,36 @@ final class MarkdownPreview {
 
     /// Translate a match into the Label and `Character` range that should
     /// carry its highlight, or `nil` if the match has no single-Label
-    /// surface (code blocks, unmapped blocks) or can't be placed (see
-    /// ``labelRange(for:)``).
+    /// surface (code blocks, unmapped blocks) or can't be placed.
     private func resolveLabelHit(
         for match: PreviewMatch,
         isActive: Bool,
     ) -> (labelPointer: OpaquePointer, hit: ResolvedLabelHit)? {
-        guard let labelPointer = blockTextSpans[match.blockIndex]?.labelPointer
-            ?? tableHighlightSpans[match.blockIndex]?.labelPointer,
-            let range = labelRange(for: match)
-        else { return nil }
-        return (labelPointer, ResolvedLabelHit(
-            charStart: range.lowerBound,
-            charEnd: range.upperBound,
-            isActive: isActive,
-        ))
-    }
-
-    /// A match's `Character` range in the text of the Label its row renders
-    /// to, or `nil` for a row that is not a single Label and for a table match
-    /// outside the rendered cells. Offsets are computed as `Character`
-    /// distances over `match.blockText` — never reused as `String.Index`
-    /// against the label's text, which is a different string.
-    private func labelRange(for match: PreviewMatch) -> Range<Int>? {
         let local = match.characterRange
-        if let span = blockTextSpans[match.blockIndex] {
-            return span.plainTextOffset + local.lowerBound ..< span.plainTextOffset + local.upperBound
+        if let span = blockTextSpans[match.blockIndex],
+           let labelPointer = span.labelPointer
+        {
+            return (labelPointer, ResolvedLabelHit(
+                charStart: span.plainTextOffset + local.lowerBound,
+                charEnd: span.plainTextOffset + local.upperBound,
+                isActive: isActive,
+            ))
         }
-        // The match must lie entirely within one cell that has a rendered
-        // field. A cross-cell match (only reachable via a regex / newline
-        // query, since cells are "\n"-joined) or a match in an over-long row's
-        // extra cell has nowhere valid to paint, so it's skipped — the step
-        // navigation still scrolls to the table.
+        // The match must lie entirely within one rendered cell. A cross-cell
+        // match (only reachable via a regex / newline query, since cells are
+        // "\n"-joined) or a match in an over-long row's extra cell has no
+        // cell Label to paint, so it's skipped — step navigation still
+        // scrolls to the table.
         for cell in tableHighlightSpans[match.blockIndex]?.cells ?? [] {
-            guard let labelOffset = cell.labelOffset,
+            guard let labelPointer = cell.labelPointer,
                   local.lowerBound >= cell.searchableOffset,
                   local.upperBound <= cell.searchableOffset + cell.length
             else { continue }
-            let shift = labelOffset - cell.searchableOffset
-            return local.lowerBound + shift ..< local.upperBound + shift
+            return (labelPointer, ResolvedLabelHit(
+                charStart: local.lowerBound - cell.searchableOffset,
+                charEnd: local.upperBound - cell.searchableOffset,
+                isActive: isActive,
+            ))
         }
         return nil
     }
@@ -1562,12 +1577,24 @@ final class MarkdownPreview {
             guard labels.indices.contains(itemIndex * 2 + 1) else { return nil }
             return Self.verticalBand(of: match.characterRange, in: labels[itemIndex * 2 + 1], relativeTo: content)
         case .table:
-            guard let pointer = Self.locateTableLabelPointer(in: widget), let range = labelRange(for: match) else { return nil }
-            return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointer)), relativeTo: content)
+            let local = match.characterRange
+            let pointers = Self.locateTableCellLabelPointers(in: widget)
+            guard let cell = tableHighlightSpans[match.blockIndex]?.cells.first(where: {
+                $0.cellIndex != nil
+                    && local.lowerBound >= $0.searchableOffset
+                    && local.upperBound <= $0.searchableOffset + $0.length
+            }),
+            let cellIndex = cell.cellIndex,
+            pointers.indices.contains(cellIndex)
+            else { return nil }
+            let range = (local.lowerBound - cell.searchableOffset) ..< (local.upperBound - cell.searchableOffset)
+            return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointers[cellIndex])), relativeTo: content)
         default:
             guard let pointer = Self.locateTargetLabelPointer(in: widget, for: row),
-                  let range = labelRange(for: match)
+                  let span = blockTextSpans[match.blockIndex]
             else { return nil }
+            let local = match.characterRange
+            let range = span.plainTextOffset + local.lowerBound ..< span.plainTextOffset + local.upperBound
             return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointer)), relativeTo: content)
         }
     }
@@ -2773,16 +2800,35 @@ final class MarkdownPreview {
         return separator
     }
 
+    /// Readable minimum column width (in average characters) for wrapping
+    /// table cells. Short columns keep their own character length so they
+    /// stay compact; long prose columns clamp to this floor so GTK4's
+    /// `GTK_SCROLL_MINIMUM` viewport wraps them within the pane when few
+    /// columns are present and falls back to horizontal scrolling when many
+    /// columns would otherwise be crushed unreadable.
+    static let tableColumnReadableMinChars = 14
+
+    /// Computes each column's `widthChars` floor from the table's header and
+    /// body cells.
+    static func tableColumnMinChars(
+        headers: [RenderedText],
+        rows: [[RenderedText]],
+    ) -> [Int] {
+        let columnCount = headers.count
+        guard columnCount > 0 else { return [] }
+        var maxChars = Array(repeating: 0, count: columnCount)
+        for (index, cell) in headers.enumerated() {
+            maxChars[index] = max(maxChars[index], cell.plainText.count)
+        }
+        for row in rows {
+            for (index, cell) in row.enumerated() where index < columnCount {
+                maxChars[index] = max(maxChars[index], cell.plainText.count)
+            }
+        }
+        return maxChars.map { max(1, min($0, tableColumnReadableMinChars)) }
+    }
+
     private func makeTable(headers: [RenderedText], rows: [[RenderedText]], alignments: [RenderedTableAlignment]) -> Widget {
-        // Phase B.3 (scroll perf): the previous Grid-with-cells layout
-        // was the heaviest remaining preview block on the showcase note
-        // (wrapper Box + inner Box + Grid + 1 separator + N labels — 12
-        // widgets for a 4-row × 2-column table). GTK's per-frame
-        // snapshot walk dominated scroll CPU on that note, so we
-        // collapse the table body into a single monospaced Pango
-        // markup Label inside the existing card wrapper. Character-
-        // count padding keeps the columns aligned because <tt> picks a
-        // monospace family.
         let wrapper = Box(orientation: .vertical, spacing: 0)
         wrapper.addCSSClass("card")
         wrapper.addCSSClass("preview-table-card")
@@ -2792,28 +2838,78 @@ final class MarkdownPreview {
         wrapper.valign = .start
         wrapper.overflow = .hidden
 
-        let label = makeMarkupLabel(tableMarkup(headers: headers, rows: rows, alignments: alignments))
-        // The columns are held apart by character-count padding in a
-        // monospace font, which only lines up if the run is laid out
-        // left-to-right — a mirrored table would shift every column.
-        label.forceLeftToRight()
-        // Never wrap padded monospaced rows mid-line: wrapping splits
-        // the divider rule and scatters columns across lines. Instead,
-        // host the label in a horizontal ScrolledWindow (matching
-        // makeCodeBlock) so narrow tables sit flush without a scrollbar
-        // while wide tables scroll horizontally and keep the card's
-        // minimum width small enough for narrow preview panes.
-        label.wrap = false
-        label.addCSSClass("preview-table-body")
-        label.marginStart = 14
-        label.marginEnd = 14
-        label.marginTop = 14
-        label.marginBottom = 14
-        label.hexpand = true
-        label.halign = .fill
-        label.xalign = 0
+        let columnCount = headers.count
+        guard columnCount > 0 else { return wrapper }
 
-        let scroll = ScrolledWindow(child: label)
+        let minChars = Self.tableColumnMinChars(headers: headers, rows: rows)
+
+        let grid = Grid(columnSpacing: 0, rowSpacing: 0)
+        grid.addCSSClass("preview-table-grid")
+        grid.hexpand = true
+        grid.halign = .fill
+        grid.valign = .start
+
+        func makeCellLabel(
+            _ cell: RenderedText,
+            column: Int,
+            isHeader: Bool,
+            hasBottomDivider: Bool,
+        ) -> Label {
+            let markup = isHeader ? "<b>\(cell.markup)</b>" : cell.markup
+            let label = makeMarkupLabel(markup)
+            label.addCSSClass("preview-table-body")
+            label.addCSSClass("preview-table-cell")
+            if isHeader {
+                label.addCSSClass("preview-table-header")
+            } else if hasBottomDivider {
+                label.addCSSClass("preview-table-row-divider")
+            }
+            label.widthChars = minChars[column]
+            label.maxWidthChars = -1
+            label.halign = .fill
+            label.valign = .fill
+            label.yalign = 0
+
+            let alignment: RenderedTableAlignment = column < alignments.count ? alignments[column] : .leading
+            switch alignment {
+            case .leading:
+                label.xalign = 0
+                label.justify = .left
+            case .center:
+                label.xalign = 0.5
+                label.justify = .center
+            case .trailing:
+                label.xalign = 1
+                label.justify = .right
+            }
+            return label
+        }
+
+        for column in 0 ..< columnCount {
+            let cell = makeCellLabel(
+                headers[column],
+                column: column,
+                isHeader: true,
+                hasBottomDivider: false,
+            )
+            grid.attach(cell, column: column, row: 0)
+        }
+
+        for (rowIndex, row) in rows.enumerated() {
+            let hasBottomDivider = rowIndex + 1 < rows.count
+            for column in 0 ..< columnCount {
+                let text = column < row.count ? row[column] : RenderedText.plain("")
+                let cell = makeCellLabel(
+                    text,
+                    column: column,
+                    isHeader: false,
+                    hasBottomDivider: hasBottomDivider,
+                )
+                grid.attach(cell, column: column, row: 1 + rowIndex)
+            }
+        }
+
+        let scroll = ScrolledWindow(child: grid)
         scroll.setPolicy(horizontal: .automatic, vertical: .never)
         scroll.propagateNaturalHeight = true
         scroll.propagateNaturalWidth = false
@@ -2824,153 +2920,43 @@ final class MarkdownPreview {
         return wrapper
     }
 
-    /// Build the Pango-markup string for an entire table. Thin wrapper
-    /// over ``tableLayout(headers:rows:alignments:)`` — the layout
-    /// function is the single source of truth for the geometry, shared
-    /// with the search-highlight offset map so the two never drift.
-    private func tableMarkup(headers: [RenderedText], rows: [[RenderedText]], alignments: [RenderedTableAlignment]) -> String {
-        Self.tableLayout(headers: headers, rows: rows, alignments: alignments).markup
-    }
-
-    /// Pure geometry for a rendered table. Produces, in one pass and
-    /// from a single set of column widths:
-    ///
-    /// - `markup`: the monospace Pango markup the card's `Label` renders
-    ///   (headers bold, a muted `─` divider line, per-column alignment).
-    /// - `labelPlainText`: exactly what Pango lays out for that markup
-    ///   after stripping tags and unescaping entities — the coordinate
-    ///   space `labelOffset` indexes into. Every line is `totalWidth`
-    ///   `Character`s wide (cells padded to column width, joined by two
-    ///   spaces; the divider is `totalWidth` `─` glyphs), so a line's
-    ///   start is simply `lineIndex * (totalWidth + 1)`.
-    /// - `cells`: per-cell geometry in the SAME order
-    ///   ``MarkdownSearchEngine/searchableText(for:)`` emits cells —
-    ///   all header cells (row-major), then every body cell using each
-    ///   row's REAL cell count (`row` as-is, not padded to
-    ///   `columnCount`) — so a `searchableOffset` lines up with the
-    ///   match ranges the engine returns even for ragged rows.
-    ///
-    /// Offsets are `Character` counts throughout (matching how the
-    /// widths, the search engine, and `TextAttributes` range helpers
-    /// all count), never UTF-8/UTF-16 or markup-string lengths — a cell
-    /// rendered from `<b>x</b>` or `a&amp;b` contributes its *plain*
-    /// length to the label, so the map must too.
-    static func tableLayout(
+    /// Pure per-cell searchable-offset geometry for a table block, in the
+    /// exact order ``MarkdownSearchEngine/searchableText(for:)`` emits cells
+    /// (all headers row-major, then each body row's real cells). Each cell
+    /// records its row-major `cellIndex` in the rendered `GtkGrid`, or `nil`
+    /// for extra cells in an over-long ragged row beyond `headers.count`.
+    static func tableCellGeometries(
         headers: [RenderedText],
         rows: [[RenderedText]],
-        alignments: [RenderedTableAlignment],
-    ) -> (markup: String, labelPlainText: String, cells: [TableCellGeometry]) {
+    ) -> [TableCellGeometry] {
         let columnCount = headers.count
-        guard columnCount > 0 else { return ("", "", []) }
-
-        var widths = Array(repeating: 0, count: columnCount)
-        for (index, cell) in headers.enumerated() {
-            widths[index] = max(widths[index], cell.plainText.count)
-        }
-        for row in rows {
-            for (index, cell) in row.enumerated() where index < columnCount {
-                widths[index] = max(widths[index], cell.plainText.count)
-            }
-        }
-        let totalWidth = widths.reduce(0, +) + max(0, columnCount - 1) * 2
-
-        // Leading-pad (number of spaces BEFORE the cell body) for a
-        // column, given the cell's plain length. The single formula that
-        // both the row renderer and the offset map use, so a cell body's
-        // start can never disagree between the two.
-        func leadingPad(column: Int, cellLength: Int) -> Int {
-            let pad = max(0, widths[column] - cellLength)
-            let alignment: RenderedTableAlignment = column < alignments.count ? alignments[column] : .leading
-            switch alignment {
-            case .leading: return 0
-            case .trailing: return pad
-            case .center: return pad / 2
-            }
-        }
-
-        // Character offset of column `column`'s field start within a
-        // line: preceding columns' widths plus the two-space joiner.
-        func columnFieldStart(_ column: Int) -> Int {
-            var start = 0
-            for col in 0..<column {
-                start += widths[col] + 2
-            }
-            return start
-        }
-
-        func renderRow(_ cells: [RenderedText], bold: Bool) -> (markup: String, plain: String) {
-            var markupPieces: [String] = []
-            var plainPieces: [String] = []
-            markupPieces.reserveCapacity(columnCount)
-            plainPieces.reserveCapacity(columnCount)
-            for column in 0..<columnCount {
-                let cell = column < cells.count ? cells[column] : RenderedText.plain("")
-                let pad = max(0, widths[column] - cell.plainText.count)
-                let left = leadingPad(column: column, cellLength: cell.plainText.count)
-                let right = pad - left
-                let body = bold ? "<b>\(cell.markup)</b>" : cell.markup
-                let leftSpaces = String(repeating: " ", count: left)
-                let rightSpaces = String(repeating: " ", count: right)
-                markupPieces.append(leftSpaces + body + rightSpaces)
-                plainPieces.append(leftSpaces + cell.plainText + rightSpaces)
-            }
-            return (markupPieces.joined(separator: "  "), plainPieces.joined(separator: "  "))
-        }
-
-        var markupLines: [String] = []
-        var plainLines: [String] = []
-        markupLines.reserveCapacity(rows.count + 2)
-        plainLines.reserveCapacity(rows.count + 2)
-
-        let header = renderRow(headers, bold: true)
-        markupLines.append(header.markup)
-        plainLines.append(header.plain)
-        markupLines.append("<span alpha=\"45%\">\(String(repeating: "─", count: totalWidth))</span>")
-        plainLines.append(String(repeating: "─", count: totalWidth))
-        for row in rows {
-            let rendered = renderRow(row, bold: false)
-            markupLines.append(rendered.markup)
-            plainLines.append(rendered.plain)
-        }
-
-        let markup = "<tt>\(markupLines.joined(separator: "\n"))</tt>"
-        let labelPlainText = plainLines.joined(separator: "\n")
-
-        // Every line is `totalWidth` chars + one `\n` join, so a line's
-        // start in `labelPlainText` is uniform.
-        func lineStart(_ lineIndex: Int) -> Int { lineIndex * (totalWidth + 1) }
+        guard columnCount > 0 else { return [] }
 
         var cells: [TableCellGeometry] = []
         var searchableOffset = 0
 
-        func appendCell(_ cell: RenderedText, column: Int, lineIndex: Int) {
+        func appendCell(_ cell: RenderedText, gridRow: Int, column: Int) {
             let length = cell.plainText.count
-            let labelOffset: Int? = column < columnCount
-                ? lineStart(lineIndex) + columnFieldStart(column) + leadingPad(column: column, cellLength: length)
-                : nil
+            let cellIndex: Int? = column < columnCount ? (gridRow * columnCount + column) : nil
             cells.append(TableCellGeometry(
                 searchableOffset: searchableOffset,
                 length: length,
-                labelOffset: labelOffset,
+                cellIndex: cellIndex,
+                labelPointer: nil,
             ))
-            // Searchable string joins every cell — header and body — with
-            // a single "\n"; advance past this cell's text and that join.
             searchableOffset += length + 1
         }
 
-        // Header cells occupy label line 0.
-        for column in 0..<headers.count {
-            appendCell(headers[column], column: column, lineIndex: 0)
+        for column in 0 ..< headers.count {
+            appendCell(headers[column], gridRow: 0, column: column)
         }
-        // Body rows start at line 2 (line 1 is the divider). Iterate each
-        // row's REAL cells so the searchable order matches the engine's.
         for (rowIndex, row) in rows.enumerated() {
-            for column in 0..<row.count {
-                appendCell(row[column], column: column, lineIndex: 2 + rowIndex)
+            for column in 0 ..< row.count {
+                appendCell(row[column], gridRow: 1 + rowIndex, column: column)
             }
         }
 
-        return (markup, labelPlainText, cells)
+        return cells
     }
 
     private func makeImageBlock(alt: String, source: String?, title: String?, style: ImageBlockStyle) -> Widget {

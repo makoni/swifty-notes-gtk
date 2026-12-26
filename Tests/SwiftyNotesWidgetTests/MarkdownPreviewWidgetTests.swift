@@ -445,11 +445,12 @@ struct MarkdownPreviewWidgetTests {
         #expect(measurement.minimum <= 320)
     }
 
-    @Test("Preview wide table scrolls horizontally without wrapping rows mid-line") @MainActor
-    func previewWideTableScrollsHorizontallyWithoutWrappingRows() throws {
-        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-wide-horizontal-scroll")
+    @Test("Preview table wraps long prose cells within pane width and expands height") @MainActor
+    func previewTableWrapsLongProseCellsWithinPaneWidth() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-wrap-prose")
         try app.register()
 
+        let longProse = "A deliberately long table cell containing many words so that it wraps cleanly across multiple lines inside the preview viewport instead of forcing the user to scroll horizontally across the screen"
         let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
         let window = ApplicationWindow(application: app)
         window.setDefaultSize(width: 480, height: 600)
@@ -466,8 +467,8 @@ struct MarkdownPreviewWidgetTests {
                     ],
                     [
                         .plain("Beta"),
-                        .plain("A deliberately long table cell containing many words so the formatted monospace table line is much wider than the preview viewport and would wrap mid-row if the table label wrapped"),
-                        .plain("Appendix A, Table 4 (extended specification)"),
+                        .plain(longProse),
+                        .plain("Appendix A, Table 4"),
                     ],
                 ],
                 alignments: [.leading, .leading, .leading],
@@ -487,20 +488,116 @@ struct MarkdownPreviewWidgetTests {
         }
         #expect(block.measure(orientation: .horizontal).minimum <= 320)
 
-        guard let tableLabel = firstLabel(withCSSClass: "preview-table-body", in: preview.container) else {
-            Issue.record("Expected table body label")
+        let cellLabels = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        #expect(cellLabels.count == 9, "expected 3 header + 6 body cell labels, got \(cellLabels.count)")
+        for cell in cellLabels {
+            #expect(cell.wrap == true)
+        }
+
+        guard let proseCell = cellLabels.first(where: { $0.text == longProse }) else {
+            Issue.record("Expected prose cell label")
             return
         }
-        #expect(tableLabel.wrap == false)
+        let layout = gtk_label_get_layout(proseCell.opaquePointer)
+        let lineCount = Int(pango_layout_get_line_count(layout))
+        #expect(lineCount > 1, "expected long prose cell to wrap to multiple lines, got \(lineCount)")
 
-        // Header + divider + 2 body rows = 4 lines; none should wrap mid-row.
-        let expectedLineCount = 4
-        let layout = gtk_label_get_layout(tableLabel.opaquePointer)
-        let actualLineCount = Int(pango_layout_get_line_count(layout))
-        #expect(
-            actualLineCount == expectedLineCount,
-            "expected \(expectedLineCount) unwrapped table lines, Pango laid out \(actualLineCount)",
-        )
+        guard let scroll = firstScrolledWindow(withCSSClass: "preview-table-scroll", in: preview.container),
+              let grid = firstGrid(withCSSClass: "preview-table-grid", in: preview.container)
+        else {
+            Issue.record("Expected table scroll window and grid")
+            return
+        }
+        let hadj = gtk_scrolled_window_get_hadjustment(scroll.opaquePointer)
+        let upper = gtk_adjustment_get_upper(hadj)
+        let pageSize = gtk_adjustment_get_page_size(hadj)
+        #expect(upper <= pageSize + 1, "expected 3-column prose table to fit without horizontal scroll (upper=\(upper), page=\(pageSize))")
+
+        let scrollHeight = Int(gtk_widget_get_height(scroll.widgetPointer))
+        let gridHeight = Int(gtk_widget_get_height(grid.widgetPointer))
+        #expect(gridHeight > 0 && scrollHeight >= gridHeight, "expected ScrolledWindow height (\(scrollHeight)) to fit wrapped grid height (\(gridHeight))")
+    }
+
+    @Test("Preview table with many columns scrolls horizontally at readable column widths") @MainActor
+    func previewTableWithManyColumnsScrollsHorizontallyAtReadableWidths() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-many-columns-scroll")
+        try app.register()
+
+        let headers = (1 ... 8).map { RenderedText.plain("Column \($0)") }
+        let row = (1 ... 8).map { RenderedText.plain("Descriptive cell value number \($0) with enough text") }
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 480, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: headers,
+                rows: [row],
+                alignments: Array(repeating: .leading, count: 8),
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        guard let block = preview.container.children().first else {
+            Issue.record("Expected table block widget")
+            return
+        }
+        #expect(block.measure(orientation: .horizontal).minimum <= 320)
+
+        let cellLabels = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        #expect(cellLabels.count == 16)
+        for cell in cellLabels {
+            let cellWidth = Int(gtk_widget_get_width(cell.widgetPointer))
+            #expect(cellWidth >= 60, "expected readable column width >= 60px, got \(cellWidth)px for '\(cell.text)'")
+        }
+
+        guard let scroll = firstScrolledWindow(withCSSClass: "preview-table-scroll", in: preview.container) else {
+            Issue.record("Expected table scroll window")
+            return
+        }
+        let hadj = gtk_scrolled_window_get_hadjustment(scroll.opaquePointer)
+        let upper = gtk_adjustment_get_upper(hadj)
+        let pageSize = gtk_adjustment_get_page_size(hadj)
+        #expect(upper > pageSize, "expected 8-column table in 480px window to enable horizontal scrolling (upper=\(upper), page=\(pageSize))")
+    }
+
+    @Test("Preview table respects column alignments and top-aligns wrapped cells") @MainActor
+    func previewTableRespectsColumnAlignmentsAndTopAlignsCells() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-alignments")
+        try app.register()
+
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("Left"), .plain("Center"), .plain("Right")],
+                rows: [[.plain("L"), .plain("C"), .plain("R")]],
+                alignments: [.leading, .center, .trailing],
+            ),
+        ])
+
+        let cells = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        #expect(cells.count == 6)
+        guard cells.count == 6 else { return }
+
+        // Row 0 (headers) and Row 1 (body) share the same column alignments.
+        for rowOffset in [0, 3] {
+            #expect(cells[rowOffset + 0].xalign == 0)
+            #expect(cells[rowOffset + 0].justify == .left)
+            #expect(cells[rowOffset + 1].xalign == 0.5)
+            #expect(cells[rowOffset + 1].justify == .center)
+            #expect(cells[rowOffset + 2].xalign == 1)
+            #expect(cells[rowOffset + 2].justify == .right)
+            for col in 0 ..< 3 {
+                #expect(cells[rowOffset + col].yalign == 0)
+            }
+        }
     }
 
     @Test("Preview list item horizontal minimum fits inside narrow preview") @MainActor
@@ -601,16 +698,9 @@ struct MarkdownPreviewWidgetTests {
         #expect(texts.contains { $0.contains("Fourth") })
     }
 
-    @Test("Preview collapses table cells into a single monospaced Label inside the card wrapper") @MainActor
-    func previewCollapsesTableCellsIntoASingleMonospacedLabelInsideTheCard() throws {
-        // Phase B.3 (scroll perf): the old Grid + cell-Labels layout
-        // exposed ~12 widgets for a 4-row, 2-column table; per-frame
-        // GTK snapshot walks dominated scroll CPU on notes that
-        // contained even one table. Collapse the table body to a
-        // single Pango-markup Label inside the existing `.card`
-        // wrapper Box. Column alignment comes from <tt>-monospaced
-        // character-count padding.
-        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-collapse")
+    @Test("Preview renders table cells in a native Grid inside the card wrapper") @MainActor
+    func previewRendersTableCellsInANativeGridInsideTheCard() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-grid-cells")
         try app.register()
 
         let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
@@ -627,27 +717,11 @@ struct MarkdownPreviewWidgetTests {
         ])
 
         #expect(preview.debugTopLevelWidgetCount == 1)
-        // All cells collapse into one Label inside the card's horizontal
-        // ScrolledWindow, so the widget count stays O(1) regardless of
-        // row/column count.
-        let smallTableWidgetCount = preview.debugWidgetTreeCount
         let texts = labelTexts(in: preview.container)
-        #expect(texts.count == 1)
-        #expect(texts.contains { $0.contains("Area") })
-        #expect(texts.contains { $0.contains("Toolbar") })
-        #expect(texts.contains { $0.contains("Automation") })
-
-        preview.render(blocks: [
-            .table(
-                headers: [.plain("Col 1"), .plain("Col 2"), .plain("Col 3"), .plain("Col 4")],
-                rows: (1 ... 10).map { row in
-                    [.plain("R\(row)C1"), .plain("R\(row)C2"), .plain("R\(row)C3"), .plain("R\(row)C4")]
-                },
-                alignments: [.leading, .leading, .leading, .leading],
-            ),
-        ])
-        #expect(preview.debugWidgetTreeCount == smallTableWidgetCount)
-        #expect(labelTexts(in: preview.container).count == 1)
+        #expect(texts.count == 8)
+        #expect(texts.contains("Area"))
+        #expect(texts.contains("Toolbar"))
+        #expect(texts.contains("Automation"))
     }
 
     @Test("Preview coalesces long paragraph runs into a single label subtree") @MainActor
@@ -1518,72 +1592,47 @@ struct MarkdownPreviewWidgetTests {
             pumpMainContext(for: .milliseconds(20))
         }
 
-        guard let tableLabel = firstLabel(withCSSClass: "preview-table-body", in: preview.container) else {
-            Issue.record("Expected table body label")
+        let cells = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        guard cells.count == 4,
+              let grid = firstGrid(withCSSClass: "preview-table-grid", in: preview.container)
+        else {
+            Issue.record("Expected 4 table cell labels and grid")
             return
         }
+        let headerCol2 = cells[1]
+        let bodyCol2 = cells[3]
 
-        // Mirror the renderer's field geometry (MarkdownPreview.tableLayout):
-        // column two's field starts after column one's width plus the
-        // two-space joiner. The line geometry itself is read from the
-        // label's REAL Pango layout — each line's start index, not an
-        // assumed stride — so the assertion always indexes the layout
-        // Pango actually laid out.
-        let columnTwoFieldStart = max(headerA.count, rowA.count) + 2
-        let expectedLineCount = 3 // header, divider, one row
-
-        func columnTwoStarts() -> [Int] {
-            let layout = gtk_label_get_layout(tableLabel.opaquePointer)
-            guard Int(pango_layout_get_line_count(layout)) == expectedLineCount else {
-                return []
-            }
-            var starts: [Int] = []
-            for line in 0..<expectedLineCount {
-                guard let pangoLine = pango_layout_get_line(layout, Int32(line)) else {
-                    return []
-                }
-                let lineStart = Int(pango_layout_line_get_start_index(pangoLine))
-                var position = PangoRectangle()
-                pango_layout_index_to_pos(layout, Int32(lineStart + columnTwoFieldStart), &position)
-                starts.append(Int(position.x))
-            }
-            return starts
+        func xInGrid(of widget: Widget) -> Double {
+            var point = graphene_point_t(x: 0, y: 0)
+            var out = graphene_point_t(x: 0, y: 0)
+            _ = gtk_widget_compute_point(widget.widgetPointer, grid.widgetPointer, &point, &out)
+            return Double(out.x)
         }
 
-        let atHundred = columnTwoStarts()
-        #expect(atHundred.count == expectedLineCount, "expected \(expectedLineCount) table lines, Pango laid out \(atHundred.count)")
+        let headerX100 = xInGrid(of: headerCol2)
+        let bodyX100 = xInGrid(of: bodyCol2)
+        #expect(headerX100 > 0)
+        #expect(headerX100 == bodyX100)
 
-        let baselineHeight = measuredNaturalSize(of: tableLabel, orientation: .vertical)
+        let baselineHeight = measuredNaturalSize(of: headerCol2, orientation: .vertical)
         preview.applyTypography(zoomPercent: 150, lineSpacingPercent: 100)
         pumpUntilChanged(
-            { measuredNaturalSize(of: tableLabel, orientation: .vertical) },
+            { measuredNaturalSize(of: headerCol2, orientation: .vertical) },
             from: baselineHeight,
         )
+        pumpMainContext(for: .milliseconds(80))
 
-        // The header (line 0) and the body row (line 2) are the lines that
-        // actually carry a second column, and in a monospace run they must
-        // share one column-two x. The divider (line 1) is a run of `─`
-        // glyphs whose advance width the host font decides — narrower than
-        // the monospace cell on CI as well as on the development machine —
-        // so it is only held to SCALE with the zoom, like every other line:
-        // x at 150 % ≈ 1.5 × x at 100 %.
-        let atOneFifty = columnTwoStarts()
-        #expect(atOneFifty.count == expectedLineCount, "expected \(expectedLineCount) table lines at 150 %, Pango laid out \(atOneFifty.count)")
-        guard atHundred.count == expectedLineCount, atOneFifty.count == expectedLineCount else {
-            return
-        }
-
+        let headerX150 = xInGrid(of: headerCol2)
+        let bodyX150 = xInGrid(of: bodyCol2)
         #expect(
-            atOneFifty[0] == atOneFifty[2],
-            "column two starts at different x positions on the header (\(atOneFifty[0])) and body (\(atOneFifty[2])) lines when zoomed",
+            headerX150 == bodyX150,
+            "column two starts at different x positions on the header (\(headerX150)) and body (\(bodyX150)) when zoomed",
         )
-        for line in 0..<expectedLineCount where atHundred[line] > 0 {
-            let ratio = Double(atOneFifty[line]) / Double(atHundred[line])
-            #expect(
-                ratio >= 1.3 && ratio <= 1.7,
-                "table line \(line) column-two x scaled \(String(format: "%.3f", ratio))× (from \(atHundred[line]) to \(atOneFifty[line])); expected 1.3–1.7×",
-            )
-        }
+        let ratio = headerX150 / headerX100
+        #expect(
+            ratio >= 1.2 && ratio <= 1.7,
+            "column-two x scaled \(String(format: "%.3f", ratio))× (from \(headerX100) to \(headerX150)); expected 1.2–1.7×",
+        )
     }
 
     @Test("Preview line spacing scales prose height but not code height") @MainActor
@@ -1723,49 +1772,27 @@ struct MarkdownPreviewWidgetTests {
 
     @Test("Preview line spacing scales the table body label") @MainActor
     func previewLineSpacingScalesTheTableBodyLabel() throws {
-        // A table renders as ONE monospaced label inside its card wrapper,
-        // so its natural height is exactly what the line-spacing preference
-        // must scale — the table analogue of the flat-list test above. Six
-        // short rows keep every line from wrapping, so the height scales
-        // purely with the line-height.
+        // Table cells wrap prose across multiple lines, so the line-spacing
+        // preference must scale a wrapped body cell's text height.
         let app = Application(id: "me.spaceinbox.swiftynotes.tests.preview-line-spacing-table")
         try app.register()
 
+        let longProse = "This table cell is intentionally long so that it wraps across several lines inside the preview pane, turning the line-spacing preference into a measurable height change on the wrapped cell prose."
         let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
         let window = ApplicationWindow(application: app)
-        window.setDefaultSize(width: 800, height: 760)
+        window.setDefaultSize(width: 480, height: 760)
         window.setContent(preview.rootScroll)
         preview.attach(to: window)
         preview.render(blocks: [
             .table(
                 headers: [
                     RenderedText(markup: "Name", plainText: "Name"),
-                    RenderedText(markup: "Value", plainText: "Value"),
+                    RenderedText(markup: "Description", plainText: "Description"),
                 ],
                 rows: [
                     [
                         RenderedText(markup: "Alpha", plainText: "Alpha"),
-                        RenderedText(markup: "One", plainText: "One"),
-                    ],
-                    [
-                        RenderedText(markup: "Beta", plainText: "Beta"),
-                        RenderedText(markup: "Two", plainText: "Two"),
-                    ],
-                    [
-                        RenderedText(markup: "Gamma", plainText: "Gamma"),
-                        RenderedText(markup: "Three", plainText: "Three"),
-                    ],
-                    [
-                        RenderedText(markup: "Delta", plainText: "Delta"),
-                        RenderedText(markup: "Four", plainText: "Four"),
-                    ],
-                    [
-                        RenderedText(markup: "Epsilon", plainText: "Epsilon"),
-                        RenderedText(markup: "Five", plainText: "Five"),
-                    ],
-                    [
-                        RenderedText(markup: "Zeta", plainText: "Zeta"),
-                        RenderedText(markup: "Six", plainText: "Six"),
+                        RenderedText(markup: longProse, plainText: longProse),
                     ],
                 ],
                 alignments: [.leading, .leading],
@@ -1780,34 +1807,33 @@ struct MarkdownPreviewWidgetTests {
             pumpMainContext(for: .milliseconds(20))
         }
 
-        // Zoom stays at 100 % so the font is constant; only the label's
-        // line-height changes. The header, the divider and the six rows do
-        // not wrap, so the label keeps its lines and its height scales
-        // purely with the line-height.
-        guard let tableLabel = firstLabel(withCSSClass: "preview-table-body", in: preview.container) else {
+        let cellLabels = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        guard let tableLabel = cellLabels.first(where: { $0.text == longProse }) else {
             throw TestFixtureError.missingBlockWidget
         }
 
-        func height(atLineSpacing spacing: Int, previous: Int?) throws -> Int {
+        func layoutHeight(atLineSpacing spacing: Int, previous: Int?) throws -> Int {
             preview.applyTypography(zoomPercent: 100, lineSpacingPercent: spacing)
+            func currentHeight() -> Int {
+                var height: Int32 = 0
+                pango_layout_get_pixel_size(gtk_label_get_layout(tableLabel.opaquePointer), nil, &height)
+                return Int(height)
+            }
             if let previous {
-                pumpUntilChanged(
-                    { measuredNaturalSize(of: tableLabel, orientation: .vertical) },
-                    from: previous,
-                )
+                pumpUntilChanged(currentHeight, from: previous)
             } else {
                 pumpMainContext(for: .milliseconds(80))
             }
-            return measuredNaturalSize(of: tableLabel, orientation: .vertical)
+            return currentHeight()
         }
 
-        let base = try height(atLineSpacing: 100, previous: nil)
-        let scaled = try height(atLineSpacing: 150, previous: base)
+        let base = try layoutHeight(atLineSpacing: 100, previous: nil)
+        let scaled = try layoutHeight(atLineSpacing: 150, previous: base)
 
         #expect(base > 0, "expected a positive 100 % table body height, got \(base)")
         // The table body's line-height goes 1.00 → 1.50 (exactly 1.5×), set
         // by the preview's own stylesheet, so it is theme-independent: the
-        // label height must land in 1.3–1.7×.
+        // wrapped cell's text height must land in 1.3–1.7×.
         let ratio = Double(scaled) / Double(base)
         #expect(
             ratio >= 1.3 && ratio <= 1.7,
@@ -1937,6 +1963,44 @@ struct MarkdownPreviewWidgetTests {
         for child in widget.children() {
             if let label = firstLabel(withCSSClass: cssClass, in: child) {
                 return label
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    private func allLabels(withCSSClass cssClass: String, in widget: Widget) -> [Label] {
+        var result: [Label] = []
+        if let label = widget.tryCast(Label.self), label.hasCSSClass(cssClass) {
+            result.append(label)
+        }
+        for child in widget.children() {
+            result += allLabels(withCSSClass: cssClass, in: child)
+        }
+        return result
+    }
+
+    @MainActor
+    private func firstScrolledWindow(withCSSClass cssClass: String, in widget: Widget) -> ScrolledWindow? {
+        if let scroll = widget.tryCast(ScrolledWindow.self), scroll.hasCSSClass(cssClass) {
+            return scroll
+        }
+        for child in widget.children() {
+            if let scroll = firstScrolledWindow(withCSSClass: cssClass, in: child) {
+                return scroll
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    private func firstGrid(withCSSClass cssClass: String, in widget: Widget) -> Grid? {
+        if let grid = widget.tryCast(Grid.self), grid.hasCSSClass(cssClass) {
+            return grid
+        }
+        for child in widget.children() {
+            if let grid = firstGrid(withCSSClass: cssClass, in: child) {
+                return grid
             }
         }
         return nil
