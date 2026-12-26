@@ -653,6 +653,151 @@ struct MarkdownPreviewWidgetTests {
         #expect(upper > pageSize, "expected 8-column table in 480px window to enable horizontal scrolling (upper=\(upper), page=\(pageSize))")
     }
 
+    @Test("Preview table leaves vertical scrolling to the preview", arguments: [2, 10]) @MainActor
+    func previewTableLeavesVerticalScrollingToThePreview(columns: Int) throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-vertical-scroll-\(columns)")
+        try app.register()
+
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 480, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: (1 ... columns).map { .plain("Column \($0)") },
+                rows: [(1 ... columns).map { .plain("Cell value \($0)") }],
+                alignments: Array(repeating: .leading, count: columns),
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        let scroll = try #require(firstScrolledWindow(withCSSClass: "preview-table-scroll", in: preview.container))
+        let controllers = try #require(gtk_widget_observe_controllers(scroll.widgetPointer))
+        defer { g_object_unref(UnsafeMutableRawPointer(controllers)) }
+        var horizontalControllers = 0
+        for index in 0 ..< g_list_model_get_n_items(controllers) {
+            let controller = try #require(g_list_model_get_item(controllers, index))
+            defer { g_object_unref(controller) }
+            let instance = controller.assumingMemoryBound(to: GTypeInstance.self)
+            guard g_type_check_instance_is_a(instance, gtk_event_controller_scroll_get_type()) != 0 else { continue }
+            let flags = gtk_event_controller_scroll_get_flags(OpaquePointer(controller)).rawValue
+            if flags & GtkEventControllerScrollFlags.horizontal.rawValue != 0 { horizontalControllers += 1 }
+            guard flags & GtkEventControllerScrollFlags.vertical.rawValue != 0 else { continue }
+
+            // One wheel notch down, for every controller that hears of it.
+            var arguments = [GValue](repeating: GValue(), count: 3)
+            g_value_init(&arguments[0], gtk_event_controller_scroll_get_type())
+            g_value_set_object(&arguments[0], controller)
+            let double = GType(15 << 2) // G_TYPE_DOUBLE
+            g_value_init(&arguments[1], double)
+            g_value_init(&arguments[2], double)
+            g_value_set_double(&arguments[2], 1)
+            var handled = GValue()
+            g_value_init(&handled, GType(5 << 2)) // G_TYPE_BOOLEAN
+            g_signal_emitv(&arguments, g_signal_lookup("scroll", gtk_event_controller_scroll_get_type()), 0, &handled)
+            #expect(g_value_get_boolean(&handled) == 0, "a controller of the table consumed a vertical scroll")
+            for argument in arguments.indices { g_value_unset(&arguments[argument]) }
+        }
+        #expect(horizontalControllers > 0, "the table no longer scrolls sideways")
+    }
+
+    @Test("Preview table keeps words whole at its narrowest and breaks only overlong ones") @MainActor
+    func previewTableKeepsWordsWholeAtItsNarrowest() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-whole-words")
+        try app.register()
+
+        let words = ["STATUS", "WARNING", "Implementation", "Internationalization"]
+        let url = "https://example.com/a/very/long/path/without/any/spaces/in/it/at/all"
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 480, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: words.map { .plain($0) },
+                rows: [[.plain(url)]],
+                alignments: Array(repeating: .leading, count: words.count),
+            ),
+        ])
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        let cells = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        #expect(cells.count == words.count * 2)
+        for word in words {
+            let cell = try #require(cells.first { $0.text == word })
+            let lineCount = pango_layout_get_line_count(gtk_label_get_layout(cell.opaquePointer))
+            #expect(lineCount == 1, "'\(word)' was broken over \(lineCount) lines")
+        }
+        let urlWidth = try #require(cells.first { $0.text == url }).measure(orientation: .horizontal)
+        #expect(urlWidth.minimum * 2 < urlWidth.natural, "a URL should break instead of forcing its column wide")
+    }
+
+    @Test("Preview table right-aligns a ---: column in a mirrored table and for right-to-left text") @MainActor
+    func previewTableRightAlignsAColumnWhateverTheDirection() throws {
+        let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-right-aligned")
+        try app.register()
+
+        let english = "Several words that wrap over a few lines in this narrow pane"
+        let arabic = "هذا نص عربي طويل يلتف على عدة أسطر داخل هذه الخلية الضيقة"
+        let preview = MarkdownPreview(remoteImageLoader: { _, _ in })
+        let window = ApplicationWindow(application: app)
+        window.setDefaultSize(width: 360, height: 600)
+        window.setContent(preview.rootScroll)
+        preview.attach(to: window)
+        preview.render(blocks: [
+            .table(
+                headers: [.plain("First"), .plain("Right")],
+                rows: [[.plain(english), .plain(english)], [.plain(arabic), .plain(arabic)], [.plain("x"), .plain("12")]],
+                alignments: [.leading, .trailing],
+            ),
+        ])
+        let grid = try #require(firstGrid(withCSSClass: "preview-table-grid", in: preview.container))
+        grid.textDirection = .rtl
+        window.present()
+        pumpMainContext(for: .milliseconds(120))
+        defer {
+            window.close()
+            pumpMainContext(for: .milliseconds(20))
+        }
+
+        let cells = allLabels(withCSSClass: "preview-table-body", in: preview.container)
+        func left(of cell: Label) -> Float {
+            var bounds = graphene_rect_t()
+            _ = gtk_widget_compute_bounds(cell.widgetPointer, grid.widgetPointer, &bounds)
+            return bounds.origin.x
+        }
+        #expect(left(of: cells[0]) > left(of: cells[1]), "the first column should be on the right")
+
+        for cell in stride(from: 1, to: cells.count, by: 2).map({ cells[$0] }) {
+            // An interface in Arabic mirrors every label without a direction
+            // of its own.
+            #expect(cell.textDirection == .ltr)
+            var x: gint = 0
+            var y: gint = 0
+            gtk_label_get_layout_offsets(cell.opaquePointer, &x, &y)
+            let lines = pango_layout_get_iter(gtk_label_get_layout(cell.opaquePointer))
+            defer { pango_layout_iter_free(lines) }
+            repeat {
+                var line = PangoRectangle()
+                pango_layout_iter_get_line_extents(lines, nil, &line)
+                let end = Int(x) + Int(line.x + line.width) / Int(PANGO_SCALE)
+                #expect(abs(end - cell.width) <= 3, "a line of '\(cell.text)' ends at \(end) of \(cell.width)")
+            } while pango_layout_iter_next_line(lines) != 0
+        }
+    }
+
     @Test("Preview table respects column alignments and top-aligns wrapped cells") @MainActor
     func previewTableRespectsColumnAlignmentsAndTopAlignsCells() throws {
         let app = Application(id: "me.spaceinbox.swiftynotes.tests.table-alignments")
@@ -1593,12 +1738,10 @@ struct MarkdownPreviewWidgetTests {
             throw TestFixtureError.missingBlockWidget
         }
 
-        // Heights for paragraph/heading/code; WIDTH for the table. The
-        // table body is a wrapping monospace label whose natural height
-        // carries per-line constants that make the 100→150 % height ratio
-        // land below 1.3 on CI (1.266× measured) even though every glyph
-        // scales; its natural width is a run of 12 monospace cells and
-        // scales at exactly the zoom in both CI and development.
+        // Heights for paragraph/heading/code; WIDTH for the table, here its
+        // first header cell. A one-line cell's height carries constants that
+        // can take the 100→150 % ratio below 1.3 even though every glyph
+        // scales.
         func heights(atZoom zoom: Int, previous: Int?) throws -> (paragraph: Int, heading: Int, code: Int, table: Int) {
             preview.applyTypography(zoomPercent: zoom, lineSpacingPercent: 100)
             if let previous {

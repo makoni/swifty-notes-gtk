@@ -46,10 +46,8 @@ public enum PreviewTypography {
     /// look.
     nonisolated private static let flatListLineHeightHundredths = 100
 
-    /// The table body label (a table rendered as one monospaced label) had
-    /// no line-height rule before, i.e. the natural height; a Pango
-    /// line-height factor of 1.00 is the same, so 100 % keeps the default
-    /// look.
+    /// The table cell labels, header and body. A Pango line-height factor of
+    /// 1.00 is the natural height.
     nonisolated private static let tableLineHeightHundredths = 100
 
     /// The single process-wide provider carrying the complete static
@@ -216,7 +214,7 @@ public enum PreviewTypography {
     /// The line-spacing rules for one step, scaling the prose line-heights
     /// from their base values (paragraph/blockquote, the compact and task
     /// list labels/markers that read as prose, the flat-list label that
-    /// carries an ordinary non-task list, and the table body label). Code
+    /// carries an ordinary non-task list, and the table cell labels). Code
     /// blocks stay excluded: no rule here targets the source views, so
     /// code keeps its own spacing at every step.
     nonisolated private static func lineSpacingRules(rootSelector: String, lineSpacingPercent: Int) -> [String] {

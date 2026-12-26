@@ -240,8 +240,8 @@ struct MathRenderingPipelineTests {
         #expect(headers.map(\.plainText) == ["A"])
         #expect(rows.count == 1)
         #expect(rows[0].map(\.plainText) == ["$x$"])
-        // Tables align columns in monospace characters, so cells keep the
-        // TeX source instead of a drawn formula.
+        // The preview draws no formulas in tables, so cells keep the TeX
+        // source.
         #expect(rows[0].map(\.markup) == ["$x$"])
         let cellsHaveNoFormulas = rows[0].allSatisfy { $0.mathSpans.isEmpty }
         #expect(cellsHaveNoFormulas)

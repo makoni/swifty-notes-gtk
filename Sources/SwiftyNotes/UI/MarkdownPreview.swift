@@ -901,8 +901,8 @@ final class MarkdownPreview {
             switch block {
             case let .paragraph(text), let .blockquote(text):
                 recordSpansForSingleBlockLabel(blockIndex: index, plainText: text.plainText)
-            case let .table(headers, tableRows, alignments):
-                recordTableSpans(blockIndex: index, headers: headers, rows: tableRows, alignments: alignments)
+            case let .table(headers, tableRows, _):
+                recordTableSpans(blockIndex: index, headers: headers, rows: tableRows)
             case let .math(tex):
                 // Search sees the bare TeX; the label's plain text spells the
                 // formula `$$tex$$` (its source when it does not draw), and a
@@ -1012,7 +1012,6 @@ final class MarkdownPreview {
         blockIndex: Int,
         headers: [RenderedText],
         rows: [[RenderedText]],
-        alignments _: [RenderedTableAlignment],
     ) {
         let cells = Self.tableCellGeometries(headers: headers, rows: rows)
         tableHighlightSpans[blockIndex] = TableHighlightSpan(cells: cells)
@@ -1343,23 +1342,31 @@ final class MarkdownPreview {
                 isActive: isActive,
             ))
         }
-        // The match must lie entirely within one rendered cell. A cross-cell
-        // match (only reachable via a regex / newline query, since cells are
-        // "\n"-joined) or a match in an over-long row's extra cell has no
-        // cell Label to paint, so it's skipped — step navigation still
-        // scrolls to the table.
-        for cell in tableHighlightSpans[match.blockIndex]?.cells ?? [] {
-            guard let labelPointer = cell.labelPointer,
-                  local.lowerBound >= cell.searchableOffset,
-                  local.upperBound <= cell.searchableOffset + cell.length
-            else { continue }
-            return (labelPointer, ResolvedLabelHit(
-                charStart: local.lowerBound - cell.searchableOffset,
-                charEnd: local.upperBound - cell.searchableOffset,
-                isActive: isActive,
-            ))
-        }
-        return nil
+        guard let (cell, range) = tableCell(containing: match),
+              let labelPointer = cell.labelPointer
+        else { return nil }
+        return (labelPointer, ResolvedLabelHit(
+            charStart: range.lowerBound,
+            charEnd: range.upperBound,
+            isActive: isActive,
+        ))
+    }
+
+    /// The rendered table cell a match lies in, and the match's `Character`
+    /// range within that cell's text.
+    ///
+    /// The match must lie entirely within one rendered cell. A cross-cell
+    /// match (only reachable via a regex / newline query, since cells are
+    /// "\n"-joined) or a match in an over-long row's extra cell has no cell
+    /// Label, so it is `nil` — step navigation still scrolls to the table.
+    private func tableCell(containing match: PreviewMatch) -> (cell: TableCellGeometry, range: Range<Int>)? {
+        let local = match.characterRange
+        guard let cell = tableHighlightSpans[match.blockIndex]?.cells.first(where: {
+            $0.cellIndex != nil
+                && local.lowerBound >= $0.searchableOffset
+                && local.upperBound <= $0.searchableOffset + $0.length
+        }) else { return nil }
+        return (cell, local.lowerBound - cell.searchableOffset ..< local.upperBound - cell.searchableOffset)
     }
 
     private func applyAttributes(
@@ -1577,17 +1584,13 @@ final class MarkdownPreview {
             guard labels.indices.contains(itemIndex * 2 + 1) else { return nil }
             return Self.verticalBand(of: match.characterRange, in: labels[itemIndex * 2 + 1], relativeTo: content)
         case .table:
-            let local = match.characterRange
+            // Virtualized rows have no stored label pointers, so the cell is
+            // looked up in the realized widget.
             let pointers = Self.locateTableCellLabelPointers(in: widget)
-            guard let cell = tableHighlightSpans[match.blockIndex]?.cells.first(where: {
-                $0.cellIndex != nil
-                    && local.lowerBound >= $0.searchableOffset
-                    && local.upperBound <= $0.searchableOffset + $0.length
-            }),
-            let cellIndex = cell.cellIndex,
-            pointers.indices.contains(cellIndex)
+            guard let (cell, range) = tableCell(containing: match),
+                  let cellIndex = cell.cellIndex,
+                  pointers.indices.contains(cellIndex)
             else { return nil }
-            let range = (local.lowerBound - cell.searchableOffset) ..< (local.upperBound - cell.searchableOffset)
             return Self.verticalBand(of: range, in: Label(borrowing: UnsafeMutableRawPointer(pointers[cellIndex])), relativeTo: content)
         default:
             guard let pointer = Self.locateTargetLabelPointer(in: widget, for: row),
@@ -2808,6 +2811,14 @@ final class MarkdownPreview {
     /// columns would otherwise be crushed unreadable.
     static let tableColumnReadableMinChars = 14
 
+    /// The longest word a table cell keeps whole. Longer ones — URLs, hashes —
+    /// break anywhere instead of forcing their column wide.
+    static let tableWordMaxChars = 24
+
+    static func hasOverlongTableWord(_ text: String) -> Bool {
+        text.split(whereSeparator: \.isWhitespace).contains { $0.count > tableWordMaxChars }
+    }
+
     /// Computes each column's `widthChars` floor from the table's header and
     /// body cells.
     static func tableColumnMinChars(
@@ -2864,6 +2875,11 @@ final class MarkdownPreview {
             } else if hasBottomDivider {
                 label.addCSSClass("preview-table-row-divider")
             }
+            // Wrapping between words makes the longest word the cell's
+            // minimum width, in the font it is drawn in.
+            if !Self.hasOverlongTableWord(cell.plainText) {
+                label.pangoWrapMode = .word
+            }
             label.widthChars = minChars[column]
             label.maxWidthChars = -1
             label.halign = .fill
@@ -2879,8 +2895,12 @@ final class MarkdownPreview {
                 label.xalign = 0.5
                 label.justify = .center
             case .trailing:
+                // `---:` is the right-hand side in every interface language,
+                // so the label must not mirror; the grid still does. Pango
+                // swaps the sides again for the lines of right-to-left text.
+                label.forceLeftToRight()
                 label.xalign = 1
-                label.justify = .right
+                label.justify = pango_find_base_dir(cell.plainText, -1) == PANGO_DIRECTION_RTL ? .left : .right
             }
             return label
         }
@@ -2917,11 +2937,54 @@ final class MarkdownPreview {
         scroll.hexpand = true
         scroll.halign = .fill
         scroll.addCSSClass("preview-table-scroll")
+        Self.leaveVerticalScrollingToThePreview(scroll)
         wrapper.append(scroll)
         if let layout = Self.makeTableCardLayout() {
             gtk_widget_set_layout_manager(wrapper.widgetPointer, layout)
         }
         return wrapper
+    }
+
+    /// Lets the wheel scroll the note while the pointer is over a table.
+    ///
+    /// A scrolled window whose vertical policy is `EXTERNAL`, or whose
+    /// horizontal scrollbar shows, consumes vertical scrolling even with
+    /// nothing to scroll that way. Its own controllers are therefore limited
+    /// to horizontal scrolling. That also hides Shift+wheel from them, since
+    /// GTK reports it as vertical, so it is handled here.
+    private static func leaveVerticalScrollingToThePreview(_ scroll: ScrolledWindow) {
+        if let controllers = gtk_widget_observe_controllers(scroll.widgetPointer) {
+            defer { g_object_unref(UnsafeMutableRawPointer(controllers)) }
+            for index in 0 ..< g_list_model_get_n_items(controllers) {
+                guard let controller = g_list_model_get_item(controllers, index) else { continue }
+                // The widget keeps it.
+                defer { g_object_unref(controller) }
+                if g_type_check_instance_is_a(
+                    controller.assumingMemoryBound(to: GTypeInstance.self),
+                    gtk_event_controller_scroll_get_type(),
+                ) != 0 {
+                    gtk_event_controller_scroll_set_flags(OpaquePointer(controller), .horizontal)
+                }
+            }
+        }
+
+        let shiftWheel = EventControllerScroll(flags: .vertical)
+        let controllerPointer = shiftWheel.opaquePointer
+        let scrollPointer = scroll.opaquePointer
+        shiftWheel.onScroll { _, deltaY in
+            let state = gtk_event_controller_get_current_event_state(controllerPointer)
+            guard state.rawValue & GDK_SHIFT_MASK.rawValue != 0,
+                  let adjustment = gtk_scrolled_window_get_hadjustment(scrollPointer)
+            else { return false }
+            let pageSize = gtk_adjustment_get_page_size(adjustment)
+            guard gtk_adjustment_get_upper(adjustment) > pageSize else { return false }
+            // The steps GtkScrolledWindow uses for a wheel and for a touchpad.
+            let isWheel = gtk_event_controller_scroll_get_unit(controllerPointer) == GDK_SCROLL_UNIT_WHEEL
+            let step = isWheel ? pow(pageSize, 2.0 / 3.0) : 2.5
+            gtk_adjustment_set_value(adjustment, gtk_adjustment_get_value(adjustment) + deltaY * step)
+            return true
+        }
+        scroll.addController(shiftWheel)
     }
 
     /// Height-for-width layout manager for table cards.
@@ -2948,28 +3011,24 @@ final class MarkdownPreview {
                     return
                 }
 
-                var scrollMin: gint = 0
-                var scrollNat: gint = 0
-                gtk_widget_measure(scroll, orientation, forSize, &scrollMin, &scrollNat, nil, nil)
-
                 if orientation == GTK_ORIENTATION_HORIZONTAL {
-                    minimum?.pointee = scrollMin
-                    natural?.pointee = scrollNat
+                    gtk_widget_measure(scroll, orientation, forSize, minimum, natural, nil, nil)
                     return
                 }
 
+                // Only the grid is measured: the scrolled window would lay
+                // every cell out once more, at the narrowest width.
                 let scrollOpaque = OpaquePointer(scroll)
                 guard let viewport = gtk_scrolled_window_get_child(scrollOpaque),
                       let grid = gtk_widget_get_first_child(viewport)
                 else {
-                    minimum?.pointee = scrollMin
-                    natural?.pointee = scrollNat
+                    minimum?.pointee = 0
+                    natural?.pointee = 0
                     return
                 }
 
                 var gridMinW: gint = 0
-                var gridNatW: gint = 0
-                gtk_widget_measure(grid, GTK_ORIENTATION_HORIZONTAL, -1, &gridMinW, &gridNatW, nil, nil)
+                gtk_widget_measure(grid, GTK_ORIENTATION_HORIZONTAL, -1, &gridMinW, nil, nil, nil)
 
                 let measureWidth: gint = forSize >= 0 ? max(forSize, gridMinW) : -1
                 var gridMinH: gint = 0
@@ -2986,8 +3045,8 @@ final class MarkdownPreview {
                     gtk_widget_measure(hscrollbar, GTK_ORIENTATION_VERTICAL, -1, &scrollbarMinH, &scrollbarNatH, nil, nil)
                 }
 
-                minimum?.pointee = max(scrollMin, gridMinH + scrollbarMinH)
-                natural?.pointee = max(scrollNat, gridNatH + scrollbarNatH)
+                minimum?.pointee = gridMinH + scrollbarMinH
+                natural?.pointee = gridNatH + scrollbarNatH
             },
             { widget, width, height, baseline in
                 guard let widget, let scroll = gtk_widget_get_first_child(widget) else { return }
