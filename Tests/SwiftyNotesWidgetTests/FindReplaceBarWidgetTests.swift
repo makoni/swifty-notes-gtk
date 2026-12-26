@@ -53,7 +53,25 @@ struct FindReplaceBarWidgetTests {
         bar.setVisible(true, mode: .replace)
         bar.query = "query"
         bar.setMatchCount(total: 1200, activeDisplayIndex: 1100)
-        MainContext.pump(for: .milliseconds(700))
+        // The bar slides open and picks its layout over several frames, which
+        // take longer on a busy machine: wait until it is all there.
+        func isLaidOut() -> Bool {
+            guard pane.width == width,
+                  let layout = gtk_label_get_layout(bar.countLabel.opaquePointer), pango_layout_is_ellipsized(layout) == 0,
+                  let content = Self.frame(of: content, in: pane),
+                  let entry = Self.frame(of: bar.findEntry, in: pane),
+                  let next = Self.frame(of: bar.nextButton, in: pane),
+                  let last = Self.frame(of: bar.replaceAllButton, in: pane)
+            else { return false }
+            return (next.y < entry.y + entry.height) == (width == 900) && last.y + last.height <= content.y
+        }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(10))
+        while !isLaidOut(), clock.now < deadline {
+            MainContext.pump(for: .milliseconds(20))
+        }
+        // And it stays so.
+        MainContext.pump(for: .milliseconds(200))
 
         #expect(pane.width == width)
         #expect(bar.findEntry.width >= 150)
