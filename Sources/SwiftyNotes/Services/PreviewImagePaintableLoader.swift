@@ -10,9 +10,7 @@ enum PreviewImagePaintableLoader {
         constrainWidthToAspectRatio: Bool = false,
         completion: (@MainActor () -> Void)? = nil,
     ) {
-        // NB: the earlier `Task { @MainActor in await Texture.load(...) }`
-        // path never ran under GLib's main loop — GTK apps can't drain
-        // Swift's DispatchQueue.main. Decode synchronously instead.
+        // Decoded synchronously, so the image is there when this returns.
         // `Texture.loadSynchronously(from:)` goes through GdkPixbuf so we
         // pick up any raster format the host registered (PNG, JPEG, WebP,
         // GIF, TIFF, BMP). SVG/SVGZ still takes the filename path — GTK
