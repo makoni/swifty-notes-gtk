@@ -1,8 +1,9 @@
 #!/bin/sh
 # Fail unless the active Swift toolchain has the major.minor version pinned
-# in .swift-version. The Linux CI jobs build with whatever Swift the runner
-# image preinstalls; this turns an image update that swaps the compiler into
-# a red step instead of a silent change in what the packages are built with.
+# in .swift-version, and at least the patch the packages need. The Linux CI
+# jobs build with whatever Swift the runner image preinstalls; this turns an
+# image update that swaps the compiler into a red step instead of a silent
+# change in what the packages are built with.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -22,12 +23,14 @@ if [ "$actual_minor" != "$wanted_minor" ]; then
     echo "error: Swift $actual is active, but .swift-version pins $wanted ($wanted_minor.x)" >&2
     exit 1
 fi
-# Within the minor, the pinned patch is a floor: the packages' static link
-# with the default build system needs 6.4.3, and 6.4.0-6.4.2 fail it with
-# thousands of undefined symbols instead of a readable error.
-wanted_patch=$(printf '%s\n' "$wanted" | cut -d. -f3)
-actual_patch=$(printf '%s\n' "$actual" | cut -d. -f3)
-if [ "${actual_patch:-0}" -lt "${wanted_patch:-0}" ]; then
-    echo "error: Swift $actual is active, but .swift-version needs at least $wanted" >&2
-    exit 1
+# Within the minor, a runner image may lag behind the pinned patch, but not
+# below 6.4.3: the packages' static link with the default build system needs
+# it, and 6.4.0-6.4.2 fail it with thousands of undefined symbols instead of
+# a readable error.
+if [ "$actual_minor" = 6.4 ]; then
+    actual_patch=$(printf '%s\n' "$actual" | cut -d. -f3)
+    if [ "${actual_patch:-0}" -lt 3 ]; then
+        echo "error: Swift $actual is active, but the packages need at least 6.4.3" >&2
+        exit 1
+    fi
 fi
