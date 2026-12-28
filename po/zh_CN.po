@@ -209,6 +209,9 @@ msgstr "将代码复制到剪贴板"
 msgid "Copy note ID"
 msgstr "复制笔记 ID"
 
+msgid "Copy table to clipboard"
+msgstr "将表格复制到剪贴板"
+
 msgid "Could not add image"
 msgstr "无法添加图片"
 

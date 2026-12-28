@@ -609,8 +609,7 @@ final class HTMLPreviewDocumentBuilder {
     ///   placeholders that ended up inline (e.g. `a $$b$$ c`) keep
     ///   `isDisplay == true`.
     /// - Table cells keep the TeX source (`$tex$`) in their markup: the
-    ///   table lays its columns out in monospace characters, which a drawn
-    ///   formula would break.
+    ///   preview draws no formulas in tables.
     private func restoringMathSpans(in blocks: [RenderedBlock]) -> [RenderedBlock] {
         guard !mathSpans.isEmpty else { return blocks }
         return blocks.map { restoreMathSpans(in: $0) }

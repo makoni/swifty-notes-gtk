@@ -211,6 +211,9 @@ msgstr ""
 msgid "Copy note ID"
 msgstr ""
 
+msgid "Copy table to clipboard"
+msgstr ""
+
 msgid "Could not add image"
 msgstr ""
 

@@ -216,6 +216,9 @@ msgstr "Code in die Zwischenablage kopieren"
 msgid "Copy note ID"
 msgstr "Notiz-ID kopieren"
 
+msgid "Copy table to clipboard"
+msgstr "Tabelle in die Zwischenablage kopieren"
+
 msgid "Could not add image"
 msgstr "Bild konnte nicht hinzugefügt werden"
 

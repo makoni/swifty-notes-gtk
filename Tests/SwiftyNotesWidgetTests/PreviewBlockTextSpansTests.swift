@@ -201,10 +201,8 @@ struct PreviewBlockTextSpansTests {
         let table = try #require(preview.tableHighlightSpans[0])
         // Four cells: Area, Note, A1, B1 — in searchable order.
         #expect(table.cells.count == 4)
-        // The post-render walk attached the card's monospace Label.
-        #expect(table.labelPointer != nil)
-        // Every cell has a rendered field (no over-long rows here).
-        #expect(table.cells.allSatisfy { $0.labelOffset != nil })
+        // The post-render walk attached each grid cell's Label.
+        #expect(table.cells.allSatisfy { $0.cellIndex != nil && $0.labelPointer != nil })
     }
 
     @Test("Image and thematicBreak blocks are not in the spans map") @MainActor

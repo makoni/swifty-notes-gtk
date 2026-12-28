@@ -216,6 +216,9 @@ msgstr "העתקת הקוד ללוח הגזירים"
 msgid "Copy note ID"
 msgstr "העתקת מזהה הפתק"
 
+msgid "Copy table to clipboard"
+msgstr "העתקת הטבלה ללוח הגזירים"
+
 msgid "Could not add image"
 msgstr "לא ניתן להוסיף את התמונה"
 

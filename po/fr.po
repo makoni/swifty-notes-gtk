@@ -216,6 +216,9 @@ msgstr "Copier le code dans le presse-papiers"
 msgid "Copy note ID"
 msgstr "Copier l’identifiant de la note"
 
+msgid "Copy table to clipboard"
+msgstr "Copier le tableau dans le presse-papiers"
+
 msgid "Could not add image"
 msgstr "Impossible d’ajouter l’image"
 

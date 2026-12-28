@@ -209,6 +209,9 @@ msgstr "코드를 클립보드에 복사"
 msgid "Copy note ID"
 msgstr "노트 ID 복사"
 
+msgid "Copy table to clipboard"
+msgstr "표를 클립보드에 복사"
+
 msgid "Could not add image"
 msgstr "이미지를 추가하지 못했습니다"
 
